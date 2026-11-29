@@ -25,12 +25,12 @@
         };
 
         editors = {
-	  antigravity.enable = true;
-	  vscode = {
-	    enable = false;
-	    enableConfigurableSettings = false;	    
-	  }; 
-	};
+          antigravity.enable = true;
+          vscode = {
+            enable = false;
+            enableConfigurableSettings = false;
+          };
+        };
       };
 
       services.flatpak = {

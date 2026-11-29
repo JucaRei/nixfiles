@@ -71,7 +71,7 @@ let
   modernMainBar = modernBaseBar // {
     modules-left = "launcher bspwm sep bsp-layout sep polywins minimized";
     modules-center = "media";
-    modules-right = "cpu memory temperature sep network dots bluetooth sep pulseaudio battery sep keyboard dots notifications${modernTray} sep date sep powermenu";
+    modules-right = "cpu memory temperature disk sep network dots bluetooth sep pulseaudio battery sep keyboard dots notifications${modernTray} sep date sep powermenu";
   };
 
   modernPrimaryBar = modernBaseBar // {
