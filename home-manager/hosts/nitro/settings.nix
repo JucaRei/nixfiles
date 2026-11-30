@@ -37,21 +37,4 @@
       }
     ];
   };
-
-  # CLI programs to install by name
-  my.apps.cli = [
-    "intel-media-driver"
-    "scrcpy"
-    "solaar"
-  ];
-
-  # GUI programs to install by name (wrapped with nixGL)
-  my.apps.gui = [
-    "mdhero"
-    "antigravity-app"
-    #"opencode-desktop"
-    #"codex"
-    "rustdesk"
-    "obsidian"
-  ];
 }

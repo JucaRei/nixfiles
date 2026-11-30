@@ -31,12 +31,4 @@
     touchpad.enable = false;
     bspwm.picom.enable = false;
   };
-
-  # CLI programs to install by name
-  my.apps.cli = [ ];
-
-  # GUI programs to install by name (wrapped with nixGL)
-  my.apps.gui = [
-    "mdhero"
-  ];
 }

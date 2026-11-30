@@ -12,17 +12,18 @@ Usuário padrão: `juca`. Idioma: comentários e docs em pt-BR; identificadores 
 
 | Quero... | Onde mexer | Documentação / Guia |
 |---|---|---|
-| Mudar tema, cor de destaque, wallpaper ou monitor de um host | `<home-manager\|nixos>/hosts/<host>/settings.nix` | [COMO-MEXER.md](docs/COMO-MEXER.md#receitas-do-teste-do-leigo) |
-| Instalar ou remover programas (CLI / GUI) | `<home-manager\|nixos>/hosts/<host>/settings.nix` (`my.apps.*`) | [COMO-MEXER.md](docs/COMO-MEXER.md#3-instalar-um-programa-cli-ou-gui) |
-| Validar sintaxe simples e regras dos arquivos de configuração | `./scripts/check-settings.sh` | [COMO-MEXER.md](docs/COMO-MEXER.md) |
-| Criar uma nova máquina | `./scripts/nx new-host` | [COMO-MEXER.md](docs/COMO-MEXER.md#7-criar-uma-nova-máquina-host) |
+| Entender o repositório do zero | `COMECE-AQUI.md` | [COMECE-AQUI.md](COMECE-AQUI.md) |
+| Mudar tema, cor de destaque, wallpaper ou monitor de um host | `<home-manager\|nixos>/hosts/<host>/settings.nix` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md) |
+| Instalar ou remover programas (CLI / GUI) | `<home-manager\|nixos>/hosts/<host>/apps.nix` (`my.apps.*`) | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md#6-instalar-um-programa) |
+| Validar sintaxe simples e regras dos arquivos de configuração | `./scripts/check-settings.sh` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md) |
+| Criar uma nova máquina | `./scripts/nx new-host` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md#10-criar-uma-máquina-nova) |
 | Registrar / alterar arquitetura, plataforma ou WM de hosts | `hosts.nix` | [hosts.nix](hosts.nix) |
 | Modificar configurações avançadas de um host | `<home-manager\|nixos>/hosts/<host>/avancado.nix` | AGENTS.md local do host |
 | Alterar perfis compartilhados de usuário ou sistema | `profiles/home/` ou `profiles/nixos/` | [profiles/](profiles/) |
 | Ajustar ponte de repasse desktop (NixOS → Home Manager) | `modules/nixos/desktop/settings-bridge.nix` | `modules/nixos/desktop/settings-bridge.nix` |
 | Adicionar novo módulo de usuário ou sistema | Criar pasta em `modules/<hm\|nixos>/.../` com `default.nix` (auto-import) | Regra 10 (Convenções Nix) |
 | Consultar tipos e opções declarativas disponíveis | `docs/OPTIONS.md` | [OPTIONS.md](docs/OPTIONS.md) |
-| Testar, aplicar ou fazer rollback de configurações | `./scripts/nx <check\|apply\|rollback>` | [COMO-MEXER.md](docs/COMO-MEXER.md#8-aplicar-as-alterações) |
+| Testar, aplicar ou fazer rollback de configurações | `./scripts/nx <check\|apply\|rollback>` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md#8-aplicar-as-mudanças) |
 
 ## Mapa do repositório
 
@@ -37,8 +38,12 @@ Usuário padrão: `juca`. Idioma: comentários e docs em pt-BR; identificadores 
 | `modules/nixos/` | Módulos NixOS reutilizáveis (desktop, hardware, system, bridge) |
 | `modules/home-manager/` | Módulos HM reutilizáveis (`desktop/` incluindo `theme/`, `system/`) |
 | `scripts/` | Utilitários herméticos (`nx`, `nix-capped`, `check-settings.sh`, etc.) |
+| `data/programas.tsv` | Catálogo local de nomes amigáveis usado por `nx apps search/add` |
+| `templates/host/` | Modelo de `default.nix`, `settings.nix` e `apps.nix` para novas máquinas |
 | `overlays/`, `pkgs/` | Overlays e pacotes próprios |
-| `docs/OPTIONS.md` | Catálogo declarativo gerado com todas as opções `desktop.*` e `system.*` |
+| `COMECE-AQUI.md` | Porta de entrada para leigos |
+| `docs/` | Guias (`GUIA-RAPIDO`, `INSTALACAO`, `COMANDOS-NX`, `ERROS-COMUNS`, `HOSTS`, `GLOSSARIO`) e referência técnica |
+| `docs/OPTIONS.md` | Catálogo declarativo gerado com todas as opções `desktop.*` e `system.*` (ignorado pelo git) |
 
 ## Hosts
 
@@ -124,6 +129,6 @@ sudo nixos-rebuild switch --flake .#<host>           # NixOS
 - Regra que vale para o repo inteiro → este arquivo (curta).
 - Gotcha de um host → `home-manager/hosts/<host>/AGENTS.md` ou `nixos/hosts/<host>/AGENTS.md`.
 - Gotcha de um módulo/ambiente → `modules/.../<modulo>/AGENTS.md` ou comentário no `.nix`.
-- Comandos e guia de instalação → `WIKI.md`.
+- Comandos e guia de instalação → `docs/INSTALACAO.md` e `docs/COMANDOS-NX.md`.
 
 Não adicionar changelog de decisões aqui. Links sempre **relativos** (nunca `file:///` ou caminhos absolutos).

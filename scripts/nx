@@ -1,171 +1,1574 @@
 #!/usr/bin/env bash
-# nx — Friendly command-line tool to manage nixfiles.
+# nx — Assistente amigável do Nixfiles.
+#
+# Este script é a porta de entrada recomendada para quem não quer decorar
+# comandos do Nix. Ele detecta o computador atual, mostra o caminho correto
+# dos arquivos e oferece menus para as tarefas do dia a dia.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 HOSTS_FILE="$REPO_DIR/hosts.nix"
 PALETTES_DIR="$REPO_DIR/modules/home-manager/desktop/theme/palettes"
+APPS_CATALOG="$REPO_DIR/data/programas.tsv"
+BACKUP_DIR="$REPO_DIR/.nx-backups"
+LOG_DIR="$REPO_DIR/.nx-logs"
+NX_VERSION="2.0"
 
-show_help() {
-  cat << 'EOF'
-❄️ nx — Gerenciador simplificado do Nixfiles
+# ---------------------------------------------------------------------------
+# Mensagens
+# ---------------------------------------------------------------------------
+if [ -t 1 ]; then
+  C_RESET=$'\033[0m'
+  C_BOLD=$'\033[1m'
+  C_RED=$'\033[31m'
+  C_GREEN=$'\033[32m'
+  C_YELLOW=$'\033[33m'
+  C_BLUE=$'\033[34m'
+  C_DIM=$'\033[2m'
+else
+  C_RESET=""
+  C_BOLD=""
+  C_RED=""
+  C_GREEN=""
+  C_YELLOW=""
+  C_BLUE=""
+  C_DIM=""
+fi
 
-Uso:
-  nx <comando> [argumentos...]
+ok() { printf '%s✅ %s%s\n' "$C_GREEN" "$*" "$C_RESET"; }
+warn() { printf '%s⚠️  %s%s\n' "$C_YELLOW" "$*" "$C_RESET"; }
+err() { printf '%s❌ %s%s\n' "$C_RED" "$*" "$C_RESET" >&2; }
+info() { printf '%sℹ️  %s%s\n' "$C_BLUE" "$*" "$C_RESET"; }
+dim() { printf '%s%s%s\n' "$C_DIM" "$*" "$C_RESET"; }
+title() { printf '\n%s%s%s\n' "$C_BOLD" "$*" "$C_RESET"; }
 
-Comandos disponíveis:
-  apply             Aplica as alterações na máquina atual (pede confirmação)
-  check             Valida a integridade do repositório (50% de CPU, 50% de RAM e até 60% de swap; use NX_LOW_MEMORY=1 para modo econômico)
-  rollback          Volta para a versão/geração anterior do sistema
-  list-generations  Lista as versões/gerações salvas no sistema
-  new-host <nome>   Cria uma nova máquina a partir do modelo e a registra em hosts.nix
-  themes            Lista todas as paletas de cores e temas disponíveis
-  update            Atualiza as dependências do repositório (flake.lock)
-  search <pacote>   Pesquisa pacotes disponíveis no Nixpkgs
-  help              Exibe esta ajuda
-
-EOF
+confirm() {
+  local prompt="$1"
+  local default="${2:-n}"
+  local answer=""
+  local suffix="[s/N]"
+  [ "$default" = "s" ] && suffix="[S/n]"
+  read -r -p "$prompt $suffix " answer || return 1
+  answer="${answer:-$default}"
+  case "$answer" in
+    s|S|sim|Sim|SIM|y|Y|yes|Yes|YES) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
+pause() {
+  read -r -p "Enter para voltar ao menu..." _ || true
+}
+
+# ---------------------------------------------------------------------------
+# Detecção do computador
+# ---------------------------------------------------------------------------
 detect_hostname() {
-  local hostname
-  hostname="$(hostname -s 2>/dev/null || cat /etc/hostname 2>/dev/null || echo "")"
-  echo "$hostname"
+  if [ -n "${NX_HOST:-}" ]; then
+    printf '%s\n' "$NX_HOST"
+    return 0
+  fi
+  hostname -s 2>/dev/null || cat /etc/hostname 2>/dev/null || true
 }
 
 is_nixos() {
   [ -e /etc/NIXOS ]
 }
 
-cmd_apply() {
+host_kind() {
+  if is_nixos; then
+    printf 'nixos\n'
+  else
+    printf 'home-manager\n'
+  fi
+}
+
+host_kind_label() {
+  if is_nixos; then
+    printf 'NixOS\n'
+  else
+    printf 'Home Manager (distro tradicional)\n'
+  fi
+}
+
+host_config_dir() {
+  printf '%s/%s/hosts/%s\n' "$REPO_DIR" "$(host_kind)" "$(detect_hostname)"
+}
+
+settings_file() {
+  printf '%s/settings.nix\n' "$(host_config_dir)"
+}
+
+apps_file() {
+  printf '%s/apps.nix\n' "$(host_config_dir)"
+}
+
+host_registered() {
+  local host="${1:-$(detect_hostname)}"
+  [ -n "$host" ] && grep -qE "^[[:space:]]*${host}[[:space:]]*=" "$HOSTS_FILE"
+}
+
+# ---------------------------------------------------------------------------
+# Leitura e edição de valores simples
+# ---------------------------------------------------------------------------
+get_setting_value() {
+  local key="$1"
+  local file="${2:-$(settings_file)}"
+  [ -f "$file" ] || return 0
+  local escaped="${key//./\\.}"
+  sed -n -E "s/^[[:space:]]*${escaped}[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" "$file" | head -n 1
+}
+
+set_setting_value() {
+  local key="$1"
+  local value="$2"
+  local file="${3:-$(settings_file)}"
+  local escaped="${key//./\\.}"
+  local escaped_value="$value"
+  escaped_value="${escaped_value//\\/\\\\}"
+  escaped_value="${escaped_value//&/\\&}"
+  escaped_value="${escaped_value//|/\\|}"
+
+  if ! grep -qE "^[[:space:]]*${escaped}[[:space:]]*=" "$file"; then
+    err "Não encontrei a opção '$key' em ${file#"$REPO_DIR/"}."
+    info "Abra o arquivo com: ./scripts/nx edit"
+    return 1
+  fi
+
+  sed -i -E "s|^([[:space:]]*${escaped}[[:space:]]*=[[:space:]]*)\"[^\"]*\"|\1\"${escaped_value}\"|" "$file"
+}
+
+validate_nix_file() {
+  local file="$1"
+  if [ ! -f "$file" ]; then
+    err "Arquivo não encontrado: ${file#"$REPO_DIR/"}"
+    return 1
+  fi
+  if ! command -v nix-instantiate >/dev/null 2>&1; then
+    warn "nix-instantiate não encontrado; não consegui validar a sintaxe."
+    return 0
+  fi
+  local output
+  if output="$(nix-instantiate --parse "$file" 2>&1 >/dev/null)"; then
+    return 0
+  fi
+  err "A sintaxe de ${file#"$REPO_DIR/"} ficou inválida:"
+  printf '%s\n' "$output" | sed -n '1,12p' >&2
+  return 1
+}
+
+backup_file() {
+  local file="$1"
   local host
   host="$(detect_hostname)"
+  local dir="$BACKUP_DIR/${host:-desconhecido}"
+  mkdir -p "$dir"
+  local stamp
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  local backup
+  backup="$dir/${stamp}-$(basename "$file")"
+  cp -f "$file" "$backup"
+  printf '%s\n' "$backup"
+}
+
+# ---------------------------------------------------------------------------
+# Temas e cores
+# ---------------------------------------------------------------------------
+list_palettes() {
+  [ -d "$PALETTES_DIR" ] || return 0
+  local file base
+  for file in "$PALETTES_DIR"/*.nix; do
+    [ -f "$file" ] || continue
+    base="$(basename "$file" .nix)"
+    case "$base" in
+      default|_*) continue ;;
+    esac
+    printf '%s\n' "$base"
+  done | sort
+}
+
+is_valid_theme() {
+  local name="$1"
+  local theme
+  while IFS= read -r theme; do
+    [ "$theme" = "$name" ] && return 0
+  done < <(list_palettes)
+  return 1
+}
+
+normalize_color() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    vermelho|red) printf 'red\n' ;;
+    laranja|orange) printf 'orange\n' ;;
+    amarelo|yellow) printf 'yellow\n' ;;
+    verde|green) printf 'green\n' ;;
+    teal|turquesa) printf 'teal\n' ;;
+    ciano|cyan) printf 'cyan\n' ;;
+    azul|blue) printf 'blue\n' ;;
+    roxo|purple) printf 'purple\n' ;;
+    rosa|pink) printf 'pink\n' ;;
+    *) printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' ;;
+  esac
+}
+
+is_valid_color() {
+  case "$1" in
+    red|orange|yellow|green|teal|cyan|blue|purple|pink) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+cmd_theme() {
+  local file
+  file="$(settings_file)"
+  if [ ! -f "$file" ]; then
+    err "Não encontrei o arquivo de configuração deste computador."
+    info "Caminho esperado: ${file#"$REPO_DIR/"}"
+    info "Se esta máquina é nova, rode: ./scripts/nx new-host"
+    return 1
+  fi
+
+  local current
+  current="$(get_setting_value 'theme.name' "$file")"
+  local name="${1:-}"
+
+  if [ -z "$name" ]; then
+    title "🎨 Temas disponíveis"
+    [ -n "$current" ] && info "Tema atual: $current"
+    local i=1
+    local -a themes=()
+    local theme
+    while IFS= read -r theme; do
+      themes+=("$theme")
+      if [ "$theme" = "$current" ]; then
+        printf '  %2d) %s  (atual)\n' "$i" "$theme"
+      else
+        printf '  %2d) %s\n' "$i" "$theme"
+      fi
+      i=$((i + 1))
+    done < <(list_palettes)
+
+    local answer=""
+    read -r -p "Escolha o número ou digite o nome (Enter cancela): " answer || return 0
+    [ -z "$answer" ] && { info "Nada alterado."; return 0; }
+    if [[ "$answer" =~ ^[0-9]+$ ]]; then
+      local index=$((answer - 1))
+      if [ "$index" -ge 0 ] && [ "$index" -lt "${#themes[@]}" ]; then
+        name="${themes[$index]}"
+      else
+        err "Número inválido."
+        return 1
+      fi
+    else
+      name="$answer"
+    fi
+  fi
+
+  if ! is_valid_theme "$name"; then
+    err "O tema '$name' não existe."
+    info "Temas disponíveis:"
+    list_palettes | sed 's/^/  - /'
+    return 1
+  fi
+
+  backup_file "$file" >/dev/null
+  set_setting_value 'theme.name' "$name" "$file"
+  if ! validate_nix_file "$file"; then
+    return 1
+  fi
+  ok "Tema alterado para '$name'."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+cmd_accent() {
+  local file
+  file="$(settings_file)"
+  local current
+  current="$(get_setting_value 'theme.accent' "$file")"
+  local color="${1:-}"
+
+  if [ -z "$color" ]; then
+    title "🎨 Cor de destaque"
+    info "Cor atual: ${current:-?}"
+    cat <<'EOF'
+  Opções: red | orange | yellow | green | teal | cyan | blue | purple | pink
+  Em português: vermelho, laranja, amarelo, verde, turquesa, ciano, azul, roxo, rosa
+EOF
+    read -r -p "Nova cor (Enter cancela): " color || return 0
+    [ -z "$color" ] && { info "Nada alterado."; return 0; }
+  fi
+
+  color="$(normalize_color "$color")"
+  if ! is_valid_color "$color"; then
+    err "Cor inválida: '$color'."
+    info "Use uma destas: red, orange, yellow, green, teal, cyan, blue, purple, pink"
+    return 1
+  fi
+
+  backup_file "$file" >/dev/null
+  set_setting_value 'theme.accent' "$color" "$file"
+  if ! validate_nix_file "$file"; then
+    return 1
+  fi
+  ok "Cor de destaque alterada para '$color'."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+cmd_themes() {
+  local current
+  current="$(get_setting_value 'theme.name' "$(settings_file)")"
+  title "🎨 Paletas disponíveis"
+  local theme
+  while IFS= read -r theme; do
+    if [ "$theme" = "$current" ]; then
+      printf '  • %s  (atual)\n' "$theme"
+    else
+      printf '  • %s\n' "$theme"
+    fi
+  done < <(list_palettes)
+  echo
+  info "Para trocar: ./scripts/nx tema <nome>"
+}
+
+# ---------------------------------------------------------------------------
+# Papel de parede
+# ---------------------------------------------------------------------------
+cmd_wallpaper() {
+  local file
+  file="$(settings_file)"
+  local current
+  current="$(get_setting_value 'wallpaper.directory' "$file")"
+  local path="${1:-}"
+
+  if [ -z "$path" ]; then
+    title "🖼️  Papel de parede"
+    info "Pasta atual: ${current:-não configurada}"
+    read -r -p "Nova pasta ou imagem (Enter cancela): " path || return 0
+    [ -z "$path" ] && { info "Nada alterado."; return 0; }
+  fi
+
+  if [ ! -d "$path" ] && [ ! -f "$path" ]; then
+    warn "O caminho não existe: $path"
+    confirm "Usar mesmo assim?" || return 1
+  fi
+
+  backup_file "$file" >/dev/null
+  set_setting_value 'wallpaper.directory' "$path" "$file"
+  if ! validate_nix_file "$file"; then
+    return 1
+  fi
+  ok "Papel de parede alterado para: $path"
+  info "Aplique com: ./scripts/nx apply"
+}
+
+# ---------------------------------------------------------------------------
+# Monitores
+# ---------------------------------------------------------------------------
+detect_outputs() {
+  if command -v xrandr >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+    xrandr --query 2>/dev/null | awk '/ connected/ {print $1}'
+    return 0
+  fi
+  if command -v wlr-randr >/dev/null 2>&1; then
+    wlr-randr 2>/dev/null | awk '/^[^ ]/ {print $1}' | sed 's/:$//'
+    return 0
+  fi
+  return 0
+}
+
+replace_monitors_block() {
+  local file="$1"
+  local block_file="$2"
+  local tmp
+  tmp="$(mktemp)"
+
+  if ! grep -qE '^[[:space:]]*monitors[[:space:]]*=[[:space:]]*\[' "$file"; then
+    rm -f "$tmp"
+    return 1
+  fi
+
+  awk -v blockfile="$block_file" '
+    BEGIN { inblock = 0 }
+    /^[[:space:]]*monitors[[:space:]]*=[[:space:]]*\[/ {
+      while ((getline line < blockfile) > 0) print line
+      close(blockfile)
+      inblock = 1
+      next
+    }
+    inblock && /^[[:space:]]*\];[[:space:]]*$/ { inblock = 0; next }
+    !inblock { print }
+  ' "$file" > "$tmp"
+
+  mv "$tmp" "$file"
+}
+
+cmd_monitor() {
+  local file
+  file="$(settings_file)"
+  if [ ! -f "$file" ]; then
+    err "Não encontrei o arquivo de configuração deste computador."
+    return 1
+  fi
+
+  title "🖥️  Monitores"
+  local current_block
+  current_block="$(sed -n '/^[[:space:]]*monitors[[:space:]]*=[[:space:]]*\[/,/^[[:space:]]*\];/p' "$file")"
+  if [ -n "$current_block" ]; then
+    info "Configuração atual:"
+    printf '%s\n' "$current_block"
+  else
+    warn "Não encontrei um bloco 'monitors = [ ... ];' no arquivo."
+    info "Use: ./scripts/nx edit"
+    return 1
+  fi
+
+  local detected
+  detected="$(detect_outputs | paste -sd ' ' - 2>/dev/null || true)"
+  [ -n "$detected" ] && info "Monitores detectados: $detected"
+
+  local default_name="${detected%% *}"
+  [ -n "$default_name" ] || default_name="eDP-1"
+
+  local name width height refresh primary
+  read -r -p "Nome do monitor [$default_name]: " name || return 0
+  name="${name:-$default_name}"
+  read -r -p "Largura em pixels [1920]: " width || return 0
+  width="${width:-1920}"
+  read -r -p "Altura em pixels [1080]: " height || return 0
+  height="${height:-1080}"
+  read -r -p "Taxa de atualização em Hz [60]: " refresh || return 0
+  refresh="${refresh:-60}"
+  read -r -p "Este é o monitor principal? [S/n]: " primary || return 0
+  primary="${primary:-s}"
+
+  case "$primary" in
+    s|S|sim|Sim|SIM|y|Y|yes|Yes|YES) primary="true" ;;
+    *) primary="false" ;;
+  esac
+
+  if ! [[ "$width" =~ ^[0-9]+$ ]] || ! [[ "$height" =~ ^[0-9]+$ ]] || ! [[ "$refresh" =~ ^[0-9]+$ ]]; then
+    err "Largura, altura e taxa precisam ser números inteiros."
+    return 1
+  fi
+
+  local monitor_count
+  monitor_count="$(printf '%s\n' "$current_block" | grep -c 'name =' || true)"
+  if [ "$monitor_count" -gt 1 ]; then
+    warn "Há mais de um monitor configurado. Isso vai substituir a lista por um único monitor."
+    confirm "Continuar?" || return 1
+  fi
+
+  local block_file
+  block_file="$(mktemp)"
+  {
+    printf '    monitors = [\n'
+    printf '      {\n'
+    printf '        name = "%s";\n' "$name"
+    printf '        width = %s;\n' "$width"
+    printf '        height = %s;\n' "$height"
+    printf '        refresh = %s;\n' "$refresh"
+    printf '        primary = %s;\n' "$primary"
+    printf '      }\n'
+    printf '    ];\n'
+  } > "$block_file"
+
+  backup_file "$file" >/dev/null
+  if ! replace_monitors_block "$file" "$block_file"; then
+    rm -f "$block_file"
+    err "Não consegui substituir o bloco de monitores."
+    info "Use: ./scripts/nx edit"
+    return 1
+  fi
+  rm -f "$block_file"
+
+  if ! validate_nix_file "$file"; then
+    return 1
+  fi
+  ok "Monitor '$name' configurado."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+# ---------------------------------------------------------------------------
+# Programas
+# ---------------------------------------------------------------------------
+APP_CLI=()
+APP_GUI=()
+APP_DEFAULT_CHANNEL="stable"
+CHANNELS_AVAILABLE=(stable unstable oldstable older)
+declare -A APP_CHANNELS=()
+APP_CHANNEL_ORDER=()
+
+catalog_lookup() {
+  local id="$1"
+  local field="$2"
+  [ -f "$APPS_CATALOG" ] || return 1
+  awk -F '\t' -v id="$id" -v field="$field" '$1 == id { print $field; exit }' "$APPS_CATALOG"
+}
+
+app_label() {
+  local id="$1"
+  local label
+  label="$(catalog_lookup "$id" 2 || true)"
+  if [ -n "$label" ]; then
+    printf '%s\n' "$label"
+  else
+    printf '%s\n' "$id"
+  fi
+}
+
+read_app_list() {
+  local key="$1"
+  local file="${2:-$(apps_file)}"
+  [ -f "$file" ] || return 0
+  awk -v key="$key" '
+    $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { inlist = 1; next }
+    inlist && /\]/ { inlist = 0 }
+    inlist {
+      line = $0
+      while (match(line, /"[^"]+"/)) {
+        print substr(line, RSTART + 1, RLENGTH - 2)
+        line = substr(line, RSTART + RLENGTH)
+      }
+    }
+  ' "$file"
+}
+
+read_app_channels() {
+  local file="${1:-$(apps_file)}"
+  [ -f "$file" ] || return 0
+  awk '
+    BEGIN { inblock = 0 }
+    /^[[:space:]]*my\.apps\.channels[[:space:]]*=[[:space:]]*\{/ { inblock = 1; next }
+    inblock && /^[[:space:]]*\}/ { inblock = 0; next }
+    inblock {
+      line = $0
+      if (match(line, /^[[:space:]]*[A-Za-z0-9._+-]+[[:space:]]*=[[:space:]]*"[^"]+"/)) {
+        token = substr(line, RSTART, RLENGTH)
+        key = token
+        sub(/^[[:space:]]*/, "", key)
+        sub(/[[:space:]]*=.*$/, "", key)
+        value = token
+        sub(/^[^"]*"/, "", value)
+        sub(/".*$/, "", value)
+        print key "\t" value
+      }
+    }
+  ' "$file"
+}
+
+load_apps() {
+  local file
+  file="$(apps_file)"
+  mapfile -t APP_CLI < <(read_app_list 'my.apps.cli' "$file")
+  mapfile -t APP_GUI < <(read_app_list 'my.apps.gui' "$file")
+
+  APP_DEFAULT_CHANNEL="$(get_setting_value 'my.apps.channel' "$file" || true)"
+  APP_DEFAULT_CHANNEL="${APP_DEFAULT_CHANNEL:-stable}"
+  if ! channel_is_valid "$APP_DEFAULT_CHANNEL"; then
+    warn "Canal padrão inválido em apps.nix: '$APP_DEFAULT_CHANNEL'. Usando stable."
+    APP_DEFAULT_CHANNEL="stable"
+  fi
+
+  APP_CHANNELS=()
+  APP_CHANNEL_ORDER=()
+  local key value
+  while IFS=$'\t' read -r key value; do
+    [ -z "$key" ] && continue
+    APP_CHANNELS["$key"]="$value"
+    APP_CHANNEL_ORDER+=("$key")
+  done < <(read_app_channels "$file")
+}
+
+channel_is_valid() {
+  local channel="$1"
+  local available
+  for available in "${CHANNELS_AVAILABLE[@]}"; do
+    [ "$channel" = "$available" ] && return 0
+  done
+  return 1
+}
+
+validate_channel() {
+  local channel="$1"
+  if channel_is_valid "$channel"; then
+    return 0
+  fi
+  err "Canal inválido: '$channel'."
+  info "Use: ${CHANNELS_AVAILABLE[*]}."
+  return 1
+}
+
+app_channel() {
+  local name="$1"
+  printf '%s\n' "${APP_CHANNELS[$name]:-$APP_DEFAULT_CHANNEL}"
+}
+
+set_app_channel() {
+  local name="$1"
+  local channel="$2"
+  local key
+  local found=0
+  for key in "${APP_CHANNEL_ORDER[@]}"; do
+    [ "$key" = "$name" ] && found=1
+  done
+  APP_CHANNELS["$name"]="$channel"
+  [ "$found" -eq 0 ] && APP_CHANNEL_ORDER+=("$name")
+  return 0
+}
+
+unset_app_channel() {
+  local name="$1"
+  local key
+  local -a new_order=()
+  unset "APP_CHANNELS[$name]" 2>/dev/null || true
+  for key in "${APP_CHANNEL_ORDER[@]}"; do
+    [ "$key" = "$name" ] || new_order+=("$key")
+  done
+  APP_CHANNEL_ORDER=()
+  if [ "${#new_order[@]}" -gt 0 ]; then
+    APP_CHANNEL_ORDER=("${new_order[@]}")
+  fi
+}
+
+app_exists_in_config() {
+  local name="$1"
+  local app
+  for app in "${APP_CLI[@]}"; do
+    [ "$app" = "$name" ] && return 0
+  done
+  for app in "${APP_GUI[@]}"; do
+    [ "$app" = "$name" ] && return 0
+  done
+  return 1
+}
+
+save_apps() {
+  local file
+  file="$(apps_file)"
+  mkdir -p "$(dirname "$file")"
+  {
+    printf '# ============================================================\n'
+    printf '#  PROGRAMAS — gerenciado por: ./scripts/nx apps\n'
+    printf '#  Você também pode editar à mão e rodar: ./scripts/nx apply\n'
+    printf '# ============================================================\n'
+    printf '{\n'
+    local app key
+    if [ "$APP_DEFAULT_CHANNEL" != "stable" ]; then
+      printf '  my.apps.channel = "%s";\n\n' "$APP_DEFAULT_CHANNEL"
+    fi
+    if [ "${#APP_CHANNELS[@]}" -gt 0 ]; then
+      printf '  my.apps.channels = {\n'
+      for key in "${APP_CHANNEL_ORDER[@]}"; do
+        [ -n "${APP_CHANNELS[$key]:-}" ] && printf '    %s = "%s";\n' "$key" "${APP_CHANNELS[$key]}"
+      done
+      printf '  };\n\n'
+    fi
+    if [ "${#APP_CLI[@]}" -eq 0 ]; then
+      printf '  my.apps.cli = [ ];\n\n'
+    else
+      printf '  my.apps.cli = [\n'
+      for app in "${APP_CLI[@]}"; do
+        printf '    "%s"\n' "$app"
+      done
+      printf '  ];\n\n'
+    fi
+    if [ "${#APP_GUI[@]}" -eq 0 ]; then
+      printf '  my.apps.gui = [ ];\n'
+    else
+      printf '  my.apps.gui = [\n'
+      for app in "${APP_GUI[@]}"; do
+        printf '    "%s"\n' "$app"
+      done
+      printf '  ];\n'
+    fi
+    printf '}\n'
+  } > "$file"
+}
+
+validate_app_name() {
+  local name="$1"
+  if [[ ! "$name" =~ ^[a-zA-Z0-9._+-]+$ ]]; then
+    err "Nome de programa inválido: '$name'."
+    info "Use apenas letras, números, ponto, hífen, mais ou sublinhado."
+    return 1
+  fi
+}
+
+validate_package_exists() {
+  local name="$1"
+  if [ "${NX_SKIP_VALIDATE:-0}" = "1" ]; then
+    return 0
+  fi
+  if ! command -v nix >/dev/null 2>&1; then
+    return 0
+  fi
+  nix eval --raw "nixpkgs#$name.name" >/dev/null 2>&1
+}
+
+cmd_apps_list() {
+  load_apps
+  title "📦 Programas instalados"
+  printf 'Canal padrão: %s\n\n' "$APP_DEFAULT_CHANNEL"
+  printf 'Terminal (CLI):\n'
+  if [ "${#APP_CLI[@]}" -eq 0 ]; then
+    printf '  (nenhum)\n'
+  else
+    local app channel
+    for app in "${APP_CLI[@]}"; do
+      channel="$(app_channel "$app")"
+      if [ "$channel" = "$APP_DEFAULT_CHANNEL" ]; then
+        printf '  • %-24s %s\n' "$app" "$(app_label "$app")"
+      else
+        printf '  • %-24s %s [%s]\n' "$app" "$(app_label "$app")" "$channel"
+      fi
+    done
+  fi
+  printf '\nCom janela (GUI):\n'
+  if [ "${#APP_GUI[@]}" -eq 0 ]; then
+    printf '  (nenhum)\n'
+  else
+    local app channel
+    for app in "${APP_GUI[@]}"; do
+      channel="$(app_channel "$app")"
+      if [ "$channel" = "$APP_DEFAULT_CHANNEL" ]; then
+        printf '  • %-24s %s\n' "$app" "$(app_label "$app")"
+      else
+        printf '  • %-24s %s [%s]\n' "$app" "$(app_label "$app")" "$channel"
+      fi
+    done
+  fi
+  echo
+  info "Adicionar: ./scripts/nx apps add <nome> [canal]"
+  info "Canal:     ./scripts/nx apps channel <nome> <canal>"
+  info "Remover:   ./scripts/nx apps remove <nome>"
+}
+
+cmd_apps_search() {
+  local term="${1:-}"
+  if [ -z "$term" ]; then
+    err "Informe o que procura. Exemplo: ./scripts/nx apps search navegador"
+    return 1
+  fi
+  if [ ! -f "$APPS_CATALOG" ]; then
+    warn "Catálogo de programas não encontrado."
+    info "Tente: ./scripts/nx search $term"
+    return 1
+  fi
+
+  title "🔎 Programas encontrados para '$term'"
+  local found=0
+  while IFS=$'\t' read -r id label category kind; do
+    case "$id" in
+      ''|'#'*) continue ;;
+    esac
+    if printf '%s %s %s\n' "$id" "$label" "$category" | grep -qi -- "$term"; then
+      printf '  %-24s %-18s (%s)\n' "$id" "$label" "$category"
+      found=1
+    fi
+  done < "$APPS_CATALOG"
+
+  if [ "$found" -eq 0 ]; then
+    info "Nada no catálogo local."
+    info "Tente buscar no Nixpkgs: ./scripts/nx search $term"
+  else
+    echo
+    info "Instalar: ./scripts/nx apps add <nome> [canal]"
+  fi
+}
+
+cmd_apps_add() {
+  local name="${1:-}"
+  local channel="${2:-}"
+  local interactive=0
+  if [ -z "$name" ]; then
+    interactive=1
+    read -r -p "Nome do programa (ex: firefox): " name || return 0
+  fi
+  [ -z "$name" ] && { info "Nada alterado."; return 0; }
+
+  validate_app_name "$name" || return 1
+  load_apps
+  if app_exists_in_config "$name"; then
+    warn "'$name' já está na lista de programas."
+    return 0
+  fi
+
+  if [ -z "$channel" ] && [ "$interactive" = "1" ]; then
+    read -r -p "Canal do Nixpkgs [padrão: $APP_DEFAULT_CHANNEL] (${CHANNELS_AVAILABLE[*]}): " channel || return 0
+  fi
+  channel="${channel:-$APP_DEFAULT_CHANNEL}"
+  validate_channel "$channel" || return 1
+
+  local kind
+  kind="$(catalog_lookup "$name" 4 || true)"
+  if [ -z "$kind" ]; then
+    info "Não conheço '$name' no catálogo local."
+    read -r -p "É um programa com janela (GUI) ou de terminal (CLI)? [g/c]: " answer || return 0
+    case "$answer" in
+      c|C|cli|CLI) kind="cli" ;;
+      *) kind="gui" ;;
+    esac
+  fi
+  case "$kind" in
+    cli|gui) ;;
+    *) kind="gui" ;;
+  esac
+
+  if [ "$channel" = "stable" ] && [ -z "$(catalog_lookup "$name" 1 || true)" ]; then
+    if ! validate_package_exists "$name"; then
+      warn "Não consegui confirmar '$name' no Nixpkgs."
+      confirm "Adicionar mesmo assim?" || return 1
+    fi
+  fi
+
+  if [ "$kind" = "cli" ]; then
+    APP_CLI+=("$name")
+  else
+    APP_GUI+=("$name")
+  fi
+
+  if [ "$channel" = "$APP_DEFAULT_CHANNEL" ]; then
+    unset_app_channel "$name"
+  else
+    set_app_channel "$name" "$channel"
+  fi
+
+  backup_file "$(apps_file)" >/dev/null 2>&1 || true
+  save_apps
+  if ! validate_nix_file "$(apps_file)"; then
+    return 1
+  fi
+  ok "'$name' adicionado aos programas ($kind, canal $channel)."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+cmd_apps_remove() {
+  local name="${1:-}"
+  if [ -z "$name" ]; then
+    read -r -p "Nome do programa para remover: " name || return 0
+  fi
+  [ -z "$name" ] && { info "Nada alterado."; return 0; }
+
+  load_apps
+  local found=0
+  local app
+  local -a new_cli=()
+  local -a new_gui=()
+
+  for app in "${APP_CLI[@]}"; do
+    if [ "$app" = "$name" ]; then
+      found=1
+    else
+      new_cli+=("$app")
+    fi
+  done
+  for app in "${APP_GUI[@]}"; do
+    if [ "$app" = "$name" ]; then
+      found=1
+    else
+      new_gui+=("$app")
+    fi
+  done
+
+  if [ "$found" -eq 0 ]; then
+    warn "'$name' não está na lista de programas."
+    return 0
+  fi
+
+  APP_CLI=()
+  APP_GUI=()
+  if [ "${#new_cli[@]}" -gt 0 ]; then
+    APP_CLI=("${new_cli[@]}")
+  fi
+  if [ "${#new_gui[@]}" -gt 0 ]; then
+    APP_GUI=("${new_gui[@]}")
+  fi
+
+  unset_app_channel "$name"
+
+  backup_file "$(apps_file)" >/dev/null 2>&1 || true
+  save_apps
+  if ! validate_nix_file "$(apps_file)"; then
+    return 1
+  fi
+  ok "'$name' removido dos programas."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+cmd_apps_channel() {
+  local name="${1:-}"
+  local channel="${2:-}"
+  if [ -z "$name" ]; then
+    read -r -p "Nome do programa: " name || return 0
+  fi
+  [ -z "$name" ] && { info "Nada alterado."; return 0; }
+
+  load_apps
+  if ! app_exists_in_config "$name"; then
+    warn "'$name' não está na lista de programas."
+    return 0
+  fi
+
+  if [ -z "$channel" ]; then
+    printf 'Canal atual de %s: %s\n' "$name" "$(app_channel "$name")"
+    read -r -p "Novo canal (${CHANNELS_AVAILABLE[*]}): " channel || return 0
+  fi
+  [ -z "$channel" ] && { info "Nada alterado."; return 0; }
+  validate_channel "$channel" || return 1
+
+  if [ "$channel" = "$APP_DEFAULT_CHANNEL" ]; then
+    unset_app_channel "$name"
+  else
+    set_app_channel "$name" "$channel"
+  fi
+
+  backup_file "$(apps_file)" >/dev/null 2>&1 || true
+  save_apps
+  if ! validate_nix_file "$(apps_file)"; then
+    return 1
+  fi
+  ok "'$name' agora usa o canal $channel."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+cmd_apps() {
+  local action="${1:-list}"
+  shift || true
+  case "$action" in
+    list|ls|lista|listar) cmd_apps_list ;;
+    search|buscar|procura|procurar) cmd_apps_search "$@" ;;
+    add|adicionar|instalar) cmd_apps_add "$@" ;;
+    channel|canal) cmd_apps_channel "$@" ;;
+    remove|remover|desinstalar|rm) cmd_apps_remove "$@" ;;
+    help|--help|-h)
+      cat <<'EOF'
+Uso:
+  nx apps                        Lista os programas instalados
+  nx apps list                   Lista os programas instalados
+  nx apps search <termo>         Busca no catálogo local
+  nx apps add <nome> [canal]     Adiciona um programa
+  nx apps channel <nome> <canal> Muda o canal do Nixpkgs de um programa
+  nx apps remove <nome>          Remove um programa
+
+Canais: stable (padrão), unstable, oldstable, older.
+
+Exemplos:
+  nx apps add firefox
+  nx apps add opencode-desktop unstable
+  nx apps channel firefox unstable
+  nx apps remove discord
+EOF
+      ;;
+    *)
+      err "Ação desconhecida para 'apps': $action"
+      info "Use: ./scripts/nx apps help"
+      return 1
+      ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+# Status
+# ---------------------------------------------------------------------------
+cmd_status() {
+  local host
+  host="$(detect_hostname)"
+  local kind_label
+  kind_label="$(host_kind_label)"
+  local settings apps
+  settings="$(settings_file)"
+  apps="$(apps_file)"
+
+  title "🖥️  Meu computador"
+  printf 'Nome:          %s\n' "${host:-?}"
+  printf 'Sistema:       %s\n' "$kind_label"
+  printf 'Usuário:       %s\n' "${USER:-?}"
+  if host_registered "$host"; then
+    printf 'Registrado:    sim (hosts.nix)\n'
+  else
+    printf 'Registrado:    não\n'
+  fi
+  printf 'Configuração:  %s\n' "${settings#"$REPO_DIR/"}"
+  if [ -f "$apps" ]; then
+    printf 'Programas:     %s\n' "${apps#"$REPO_DIR/"}"
+  else
+    printf 'Programas:     %s (ainda não criado)\n' "${apps#"$REPO_DIR/"}"
+  fi
+
+  if [ -f "$settings" ]; then
+    printf 'Tema:          %s\n' "$(get_setting_value 'theme.name' "$settings")"
+    printf 'Destaque:      %s\n' "$(get_setting_value 'theme.accent' "$settings")"
+    printf 'Tecla mod:     %s\n' "$(get_setting_value 'modifierKey' "$settings")"
+    printf 'Papel de parede: %s\n' "$(get_setting_value 'wallpaper.directory' "$settings")"
+    local monitors
+    monitors="$(sed -n '/^[[:space:]]*monitors[[:space:]]*=[[:space:]]*\[/,/^[[:space:]]*\];/p' "$settings")"
+    if [ -n "$monitors" ]; then
+      printf 'Monitores:\n'
+      printf '%s\n' "$monitors" | sed 's/^/  /'
+    else
+      printf 'Monitores:     não configurados\n'
+    fi
+  else
+    warn "O arquivo de configuração ainda não existe."
+    info "Se esta máquina é nova, rode: ./scripts/nx new-host"
+  fi
+
+  load_apps
+  printf 'Programas CLI: %s\n' "${#APP_CLI[@]}"
+  printf 'Programas GUI: %s\n' "${#APP_GUI[@]}"
+
+  if ! is_nixos && command -v home-manager >/dev/null 2>&1; then
+    local generation
+    generation="$(home-manager generations 2>/dev/null | head -n 1 || true)"
+    [ -n "$generation" ] && printf 'Última geração: %s\n' "$generation"
+  fi
+
+  echo
+  info "Editar configuração: ./scripts/nx edit"
+  info "Aplicar mudanças:    ./scripts/nx apply"
+  info "Desfazer:            ./scripts/nx undo"
+}
+
+# ---------------------------------------------------------------------------
+# Doctor
+# ---------------------------------------------------------------------------
+CHECK_FAILURES=0
+CHECK_WARNINGS=0
+
+doctor_ok() { ok "$*"; }
+doctor_warn() {
+  CHECK_WARNINGS=$((CHECK_WARNINGS + 1))
+  warn "$*"
+}
+doctor_fail() {
+  CHECK_FAILURES=$((CHECK_FAILURES + 1))
+  err "$*"
+}
+
+cmd_doctor() {
+  CHECK_FAILURES=0
+  CHECK_WARNINGS=0
+  local host
+  host="$(detect_hostname)"
+  local settings apps
+  settings="$(settings_file)"
+  apps="$(apps_file)"
+
+  title "🩺 Diagnóstico do Nixfiles"
+
+  if command -v nix >/dev/null 2>&1; then
+    doctor_ok "Nix instalado: $(nix --version 2>/dev/null | head -n 1)"
+  else
+    doctor_fail "Nix não encontrado no PATH."
+    info "Veja como instalar em docs/INSTALACAO.md"
+  fi
+
+  if command -v nix >/dev/null 2>&1; then
+    local features
+    features="$(nix show-config 2>/dev/null | awk -F' = ' '/^experimental-features/ {print $2}' || true)"
+    if [[ "$features" == *flakes* ]]; then
+      doctor_ok "Flakes habilitados."
+    else
+      doctor_warn "Flakes não parecem habilitados."
+      info "Adicione em ~/.config/nix/nix.conf: experimental-features = nix-command flakes"
+    fi
+  fi
+
+  if command -v nix-instantiate >/dev/null 2>&1; then
+    doctor_ok "nix-instantiate disponível."
+  else
+    doctor_warn "nix-instantiate não encontrado; a validação de sintaxe será limitada."
+  fi
+
+  if command -v nix-capped >/dev/null 2>&1 || [ -x "$REPO_DIR/scripts/nix-capped" ]; then
+    doctor_ok "nix-capped disponível (apply e check com limite de recursos)."
+  else
+    doctor_warn "nix-capped não encontrado; apply e check rodarão sem limite de recursos."
+  fi
+
+  if is_nixos; then
+    if command -v sudo >/dev/null 2>&1; then
+      doctor_ok "sudo disponível (necessário para aplicar no NixOS)."
+    else
+      doctor_fail "sudo não encontrado; será necessário para aplicar no NixOS."
+    fi
+  else
+    if command -v home-manager >/dev/null 2>&1; then
+      doctor_ok "Home Manager encontrado."
+    else
+      doctor_warn "Home Manager não encontrado no PATH."
+      info "Veja docs/INSTALACAO.md para instalar."
+    fi
+  fi
 
   if [ -z "$host" ]; then
-    echo "❌ Erro: Não foi possível detectar o nome da máquina (hostname)." >&2
-    echo "💡 Dica: Verifique se /etc/hostname contém o nome configurado em hosts.nix." >&2
-    exit 1
+    doctor_fail "Não consegui detectar o nome deste computador."
+  elif host_registered "$host"; then
+    doctor_ok "Computador '$host' registrado em hosts.nix."
+  else
+    doctor_fail "Computador '$host' NÃO está registrado em hosts.nix."
+    info "Rode: ./scripts/nx new-host $host"
   fi
+
+  if [ -f "$settings" ]; then
+    doctor_ok "Arquivo de configuração encontrado: ${settings#"$REPO_DIR/"}"
+    if validate_nix_file "$settings" >/dev/null 2>&1; then
+      doctor_ok "Sintaxe do settings.nix está correta."
+    else
+      doctor_fail "Sintaxe inválida em ${settings#"$REPO_DIR/"}."
+      validate_nix_file "$settings" >/dev/null 2>&1 || true
+      info "Rode: ./scripts/nx edit e corrija o arquivo."
+    fi
+
+    local theme
+    theme="$(get_setting_value 'theme.name' "$settings")"
+    if [ -n "$theme" ] && is_valid_theme "$theme"; then
+      doctor_ok "Tema '$theme' existe."
+    elif [ -n "$theme" ]; then
+      doctor_fail "Tema '$theme' não existe."
+      info "Veja os temas com: ./scripts/nx tema"
+    fi
+
+    local wallpaper
+    wallpaper="$(get_setting_value 'wallpaper.directory' "$settings")"
+    if [ -n "$wallpaper" ] && [ ! -d "$wallpaper" ] && [ ! -f "$wallpaper" ]; then
+      doctor_warn "A pasta de wallpaper não existe: $wallpaper"
+      info "Troque com: ./scripts/nx wallpaper"
+    fi
+  else
+    doctor_fail "Arquivo de configuração não encontrado: ${settings#"$REPO_DIR/"}"
+    info "Se esta máquina é nova, rode: ./scripts/nx new-host"
+  fi
+
+  if [ -f "$apps" ]; then
+    doctor_ok "Arquivo de programas encontrado: ${apps#"$REPO_DIR/"}"
+    if validate_nix_file "$apps" >/dev/null 2>&1; then
+      doctor_ok "Sintaxe do apps.nix está correta."
+    else
+      doctor_fail "Sintaxe inválida em ${apps#"$REPO_DIR/"}."
+      validate_nix_file "$apps" >/dev/null 2>&1 || true
+      info "Rode: ./scripts/nx edit apps"
+    fi
+  else
+    doctor_warn "Arquivo apps.nix ainda não existe."
+    info "Ele será criado no primeiro: ./scripts/nx apps add <nome>"
+  fi
+
+  local available_kb
+  available_kb="$(df -Pk /nix/store 2>/dev/null | awk 'NR == 2 {print $4}' || true)"
+  if [ -n "$available_kb" ]; then
+    if [ "$available_kb" -lt 2097152 ]; then
+      doctor_warn "Pouco espaço em /nix/store (menos de 2 GB livres)."
+      info "Limpe com: sudo nix-collect-garbage -d"
+    else
+      doctor_ok "Espaço em /nix/store suficiente."
+    fi
+  fi
+
+  echo
+  if [ "$CHECK_FAILURES" -gt 0 ]; then
+    err "Encontrei $CHECK_FAILURES problema(s) e $CHECK_WARNINGS aviso(s)."
+    info "Comece pelos itens marcados com ❌."
+    return 1
+  fi
+  if [ "$CHECK_WARNINGS" -gt 0 ]; then
+    warn "Nenhum erro grave, mas há $CHECK_WARNINGS aviso(s)."
+  else
+    ok "Tudo certo! Pode usar ./scripts/nx normalmente."
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Aplicar, desfazer, histórico e diff
+# ---------------------------------------------------------------------------
+print_common_error() {
+  local log="$1"
+  if grep -Eqi 'does not provide attribute|does not exist' "$log"; then
+    err "O host ou uma opção não foi encontrado no flake."
+    info "Confira o nome em hosts.nix ou rode: ./scripts/nx doctor"
+  elif grep -Eqi 'undefined variable' "$log"; then
+    err "Há um nome de variável errado no arquivo de configuração."
+    info "Rode: ./scripts/nx edit e confira chaves, aspas e ponto e vírgula."
+  elif grep -Eqi 'attribute .* missing' "$log"; then
+    err "Uma opção usada não existe."
+    info "Rode: ./scripts/nx doctor e confira o nome da opção."
+  elif grep -Eqi 'collision between' "$log"; then
+    err "Já existe um arquivo seu no caminho que o Home Manager quer criar."
+    info "Tente: ./scripts/nx apply --backup"
+  elif grep -Eqi 'No space left on device' "$log"; then
+    err "Faltou espaço em disco."
+    info "Rode: sudo nix-collect-garbage -d"
+  elif grep -Eqi 'experimental Nix feature' "$log"; then
+    err "Os flakes não estão habilitados no Nix."
+    info "Veja docs/INSTALACAO.md e habilite: experimental-features = nix-command flakes"
+  elif grep -Eqi 'command not found|not found in PATH' "$log"; then
+    err "Um comando necessário não foi encontrado."
+    info "Rode: ./scripts/nx doctor"
+  elif grep -Eqi 'hash mismatch|unable to download|could not resolve|network' "$log"; then
+    err "Parece um problema de rede ou de cache."
+    info "Confira sua internet e tente novamente."
+  else
+    info "Veja o log completo para mais detalhes."
+  fi
+  info "Log: ${log#"$REPO_DIR/"}"
+}
+
+# Localiza o nix-capped no PATH ou no próprio repositório.
+find_nix_capped() {
+  if command -v nix-capped >/dev/null 2>&1; then
+    command -v nix-capped
+  elif [ -x "$REPO_DIR/scripts/nix-capped" ]; then
+    printf '%s\n' "$REPO_DIR/scripts/nix-capped"
+  fi
+}
+
+cmd_apply() {
+  local assume_yes=false
+  local dry_run=false
+  local backup=false
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -y|--yes) assume_yes=true ;;
+      --dry-run|--preview) dry_run=true ;;
+      --backup) backup=true ;;
+      --verbose) ;;
+      *)
+        err "Opção desconhecida: $arg"
+        info "Use: ./scripts/nx apply [--yes] [--dry-run] [--backup]"
+        return 1
+        ;;
+    esac
+  done
 
   cd "$REPO_DIR"
 
-  local target_label
-  local apply_cmd
+  local host
+  host="$(detect_hostname)"
+  if [ -z "$host" ]; then
+    err "Não consegui detectar o nome deste computador (hostname)."
+    info "Defina manualmente: NX_HOST=meu-pc ./scripts/nx apply"
+    return 1
+  fi
+
+  if ! host_registered "$host"; then
+    err "O computador '$host' não está registrado em hosts.nix."
+    info "Rode: ./scripts/nx new-host $host"
+    return 1
+  fi
+
+  local settings apps
+  settings="$(settings_file)"
+  apps="$(apps_file)"
+  if [ ! -f "$settings" ]; then
+    err "Arquivo de configuração não encontrado: ${settings#"$REPO_DIR/"}"
+    info "Rode: ./scripts/nx new-host $host"
+    return 1
+  fi
+
+  info "Validando arquivos antes de aplicar..."
+  if ! validate_nix_file "$settings"; then
+    return 1
+  fi
+  if [ -f "$apps" ] && ! validate_nix_file "$apps"; then
+    return 1
+  fi
+
+  title "🚀 Aplicar configurações"
+  printf 'Computador: %s\n' "$host"
+  printf 'Sistema:    %s\n' "$(host_kind_label)"
+  printf 'Config:     %s\n' "${settings#"$REPO_DIR/"}"
+  if [ -f "$apps" ]; then
+    printf 'Programas:  %s\n' "${apps#"$REPO_DIR/"}"
+  fi
+  echo
+
+  if git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    local changed
+    changed="$(git -C "$REPO_DIR" status --short -- "$(host_config_dir)" 2>/dev/null || true)"
+    if [ -n "$changed" ]; then
+      info "Alterações detectadas:"
+      printf '%s\n' "$changed"
+      local stat
+      stat="$(git -C "$REPO_DIR" --no-pager diff --stat -- "$(host_config_dir)" 2>/dev/null || true)"
+      [ -n "$stat" ] && printf '%s\n' "$stat"
+    else
+      warn "Nenhuma alteração detectada nos arquivos deste computador."
+    fi
+  fi
+
   local user="${USER:-juca}"
+  local -a apply_cmd=()
+  local target_label=""
 
   if is_nixos; then
     target_label="NixOS (.#$host)"
     apply_cmd=(sudo nixos-rebuild switch --flake ".#$host")
-    if ! grep -qE "^\s*${host}\s*=" "$HOSTS_FILE"; then
-      echo "❌ Erro: O host '$host' não está registrado em hosts.nix sob nixos." >&2
-      echo "💡 Dica: Registre '$host' em hosts.nix ou crie uma nova máquina com: ./scripts/nx new-host $host" >&2
-      exit 1
-    fi
   else
     target_label="Home Manager (.#$user@$host)"
     apply_cmd=(home-manager switch --flake ".#$user@$host")
-    if ! grep -qE "^\s*${host}\s*=" "$HOSTS_FILE"; then
-      echo "❌ Erro: O host '$host' não está registrado em hosts.nix sob home." >&2
-      echo "💡 Dica: Registre '$host' em hosts.nix ou crie uma nova máquina com: ./scripts/nx new-host $host" >&2
-      exit 1
+    if [ "$backup" = true ]; then
+      apply_cmd+=( -b backup )
+    fi
+    if ! command -v home-manager >/dev/null 2>&1; then
+      err "O comando 'home-manager' não foi encontrado."
+      info "Veja docs/INSTALACAO.md ou rode: ./scripts/nx doctor"
+      return 1
     fi
   fi
 
-  echo "==> 🖥️ Máquina detectada: $host"
-  echo "==> 🎯 Alvo da aplicação: $target_label"
-  echo ""
+  local nix_capped
+  nix_capped="$(find_nix_capped || true)"
+  local -a apply_runner=()
+  if [ -n "$nix_capped" ]; then
+    apply_runner=("$nix_capped")
+  else
+    warn "nix-capped não encontrado; a aplicação vai rodar sem limite de recursos."
+  fi
+  apply_runner+=("${apply_cmd[@]}")
 
-  local assume_yes=false
-  for arg in "$@"; do
-    if [ "$arg" = "-y" ] || [ "$arg" = "--yes" ]; then
-      assume_yes=true
-      break
+  printf 'Alvo:       %s\n' "$target_label"
+  printf 'Comando:    %s\n' "${apply_runner[*]}"
+  echo
+
+  if [ "$dry_run" = true ]; then
+    info "Modo prévia: nada será aplicado."
+    local -a preview_cmd=()
+    if is_nixos; then
+      preview_cmd=(nix build ".#nixosConfigurations.$host.config.system.build.toplevel" --dry-run)
+    else
+      preview_cmd=(nix build ".#homeConfigurations.\"$user@$host\".activationPackage" --dry-run)
     fi
-  done
+    local -a preview_runner=()
+    if [ -n "$nix_capped" ]; then
+      preview_runner=("$nix_capped")
+    fi
+    preview_runner+=("${preview_cmd[@]}")
+    printf 'Prévia: %s\n' "${preview_runner[*]}"
+    if "${preview_runner[@]}"; then
+      ok "Prévia concluída. Nada foi aplicado."
+    else
+      err "A prévia falhou. Nada foi aplicado."
+      return 1
+    fi
+    return 0
+  fi
 
   if [ "$assume_yes" = false ]; then
-    read -r -p "Deseja compilar e aplicar as configurações agora? [s/N] " confirm
-    case "$confirm" in
-      [sS]|[yY]|[sS][iI][mM])
-        ;;
-      *)
-        echo "Operação cancelada pelo usuário."
-        exit 0
-        ;;
-    esac
+    confirm "Deseja compilar e aplicar agora?" || { info "Operação cancelada."; return 0; }
   fi
 
-  echo "==> 🚀 Executando: ${apply_cmd[*]}"
-  "${apply_cmd[@]}"
-}
-
-cmd_check() {
-  cd "$REPO_DIR"
-  echo "==> 🔍 Executando verificação de integridade (50% de CPU, 50% de RAM e até 60% de swap)..."
-  if [ "${NX_LOW_MEMORY:-0}" = "1" ] || [ "${NX_LOW_MEMORY:-false}" = "true" ]; then
-    echo "    ℹ️ Modo econômico ativo (NX_LOW_MEMORY=1: 40% de CPU, 40% de RAM e até 60% de swap)."
+  mkdir -p "$LOG_DIR"
+  local log
+  log="$LOG_DIR/apply-$(date +%Y%m%d-%H%M%S).log"
+  info "Isso pode demorar. O log fica em ${log#"$REPO_DIR/"}."
+  if [ -n "$nix_capped" ]; then
+    info "Executando com limite de recursos via nix-capped."
   fi
-  if command -v nix-check-capped >/dev/null 2>&1; then
-    nix-check-capped "$@"
-  elif [ -x "$REPO_DIR/scripts/nix-check-capped" ]; then
-    "$REPO_DIR/scripts/nix-check-capped" "$@"
+  echo
+
+  if "${apply_runner[@]}" 2>&1 | tee "$log"; then
+    echo
+    ok "Configuração aplicada com sucesso!"
+    info "Para desfazer: ./scripts/nx undo"
   else
-    nix-capped nix flake check --no-build "$@"
+    echo
+    err "A aplicação falhou. Nada deve ter sido alterado."
+    print_common_error "$log"
+    info "Se algo mudou, use: ./scripts/nx undo"
+    return 1
   fi
 }
 
-cmd_update() {
-  cd "$REPO_DIR"
-  echo "==> 🔄 Atualizando dependências no flake.lock..."
-  nix flake update "$@"
-}
+cmd_undo() {
+  if ! confirm "Voltar para a geração anterior?"; then
+    info "Operação cancelada."
+    return 0
+  fi
 
-cmd_rollback() {
+  local -a undo_cmd=()
   if is_nixos; then
-    echo "==> ⏪ Revertendo NixOS para a geração anterior..."
-    sudo nixos-rebuild --rollback switch
+    undo_cmd=(sudo nixos-rebuild --rollback switch)
   else
-    echo "==> ⏪ Revertendo Home Manager para a geração anterior..."
-    home-manager switch --rollback
+    if ! command -v home-manager >/dev/null 2>&1; then
+      err "O comando 'home-manager' não foi encontrado."
+      return 1
+    fi
+    undo_cmd=(home-manager switch --rollback)
+  fi
+
+  info "Executando: ${undo_cmd[*]}"
+  if "${undo_cmd[@]}"; then
+    ok "Rollback concluído."
+  else
+    err "O rollback falhou."
+    info "Veja o histórico com: ./scripts/nx history"
+    return 1
   fi
 }
 
-cmd_list_generations() {
+cmd_history() {
   if is_nixos; then
-    echo "==> 📜 Lista de gerações do sistema NixOS:"
+    title "📜 Gerações do NixOS"
     sudo nixos-rebuild list-generations
   else
-    echo "==> 📜 Lista de gerações do Home Manager:"
+    if ! command -v home-manager >/dev/null 2>&1; then
+      err "O comando 'home-manager' não foi encontrado."
+      return 1
+    fi
+    title "📜 Gerações do Home Manager"
     home-manager generations
   fi
 }
 
+cmd_diff() {
+  if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    err "Esta pasta não é um repositório git; não há diff para mostrar."
+    return 1
+  fi
+
+  local full="${1:-}"
+  title "🔍 Mudanças na configuração"
+  local status
+  status="$(git -C "$REPO_DIR" status --short 2>/dev/null || true)"
+  if [ -z "$status" ]; then
+    info "Nenhuma alteração pendente."
+    return 0
+  fi
+  printf '%s\n' "$status"
+  echo
+  if [ "$full" = "--full" ] || [ "$full" = "-f" ]; then
+    git -C "$REPO_DIR" --no-pager diff
+  else
+    git -C "$REPO_DIR" --no-pager diff --stat
+    info "Para ver o diff completo: ./scripts/nx diff --full"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Editar e restaurar
+# ---------------------------------------------------------------------------
+cmd_edit() {
+  local target="${1:-settings}"
+  local file
+  case "$target" in
+    apps|programas|programas.nix) file="$(apps_file)" ;;
+    settings|config|configuracao|*) file="$(settings_file)" ;;
+  esac
+
+  if [ ! -f "$file" ]; then
+    err "Arquivo não encontrado: ${file#"$REPO_DIR/"}"
+    info "Se esta máquina é nova, rode: ./scripts/nx new-host"
+    return 1
+  fi
+
+  local backup
+  backup="$(backup_file "$file")"
+  info "Backup criado em ${backup#"$REPO_DIR/"}"
+
+  local editor="${EDITOR:-}"
+  if [ -z "$editor" ]; then
+    if command -v nano >/dev/null 2>&1; then
+      editor="nano"
+    elif command -v vi >/dev/null 2>&1; then
+      editor="vi"
+    else
+      err "Nenhum editor encontrado."
+      info "Defina um editor: EDITOR=nano ./scripts/nx edit"
+      return 1
+    fi
+  fi
+
+  local -a editor_cmd=()
+  read -r -a editor_cmd <<< "$editor"
+  if ! "${editor_cmd[@]}" "$file"; then
+    err "O editor terminou com erro."
+    return 1
+  fi
+
+  if ! validate_nix_file "$file"; then
+    err "O arquivo ficou com sintaxe inválida e não será aplicado."
+    info "Backup: ${backup#"$REPO_DIR/"}"
+    if confirm "Restaurar o backup agora?" "s"; then
+      cp -f "$backup" "$file"
+      ok "Backup restaurado."
+    fi
+    return 1
+  fi
+
+  ok "Sintaxe válida."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+cmd_restore() {
+  local host
+  host="$(detect_hostname)"
+  local backup_dir="$BACKUP_DIR/${host:-desconhecido}"
+
+  if [ ! -d "$backup_dir" ]; then
+    err "Nenhum backup encontrado para este computador ($host)."
+    info "Os backups são criados por './scripts/nx edit' e pelas alterações de aparência/programas."
+    return 1
+  fi
+
+  local backup="${1:-}"
+  if [ -z "$backup" ]; then
+    backup="$(find "$backup_dir" -maxdepth 1 -type f \( -name '*-settings.nix' -o -name '*-apps.nix' \) -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n 1 | cut -d' ' -f2- || true)"
+  fi
+  if [ -z "$backup" ] || [ ! -f "$backup" ]; then
+    err "Nenhum backup encontrado."
+    return 1
+  fi
+
+  local target
+  case "$(basename "$backup")" in
+    *-apps.nix) target="$(apps_file)" ;;
+    *) target="$(settings_file)" ;;
+  esac
+
+  info "Backup: ${backup#"$REPO_DIR/"}"
+  info "Destino: ${target#"$REPO_DIR/"}"
+  if ! confirm "Restaurar este backup?"; then
+    info "Operação cancelada."
+    return 0
+  fi
+
+  cp -f "$backup" "$target"
+  if ! validate_nix_file "$target"; then
+    return 1
+  fi
+  ok "Backup restaurado."
+  info "Aplique com: ./scripts/nx apply"
+}
+
+# ---------------------------------------------------------------------------
+# Nova máquina
+# ---------------------------------------------------------------------------
 cmd_new_host() {
   local new_name="${1:-}"
   if [ -z "$new_name" ]; then
-    echo "❌ Erro: Nome do host não informado." >&2
-    echo "Uso: nx new-host <nome-da-maquina>" >&2
-    exit 1
+    err "Nome do host não informado."
+    info "Uso: ./scripts/nx new-host <nome-da-maquina>"
+    return 1
   fi
 
   if [[ ! "$new_name" =~ ^[a-zA-Z0-9_-]+$ ]]; then
-    echo "❌ Erro: O nome da máquina deve conter apenas letras, números ou hífens." >&2
-    exit 1
+    err "O nome da máquina deve conter apenas letras, números ou hífens."
+    return 1
   fi
 
   local hm_dir="$REPO_DIR/home-manager/hosts/$new_name"
   local nixos_dir="$REPO_DIR/nixos/hosts/$new_name"
 
   if [ -d "$hm_dir" ] || [ -d "$nixos_dir" ]; then
-    echo "❌ Erro: Já existe uma máquina configurada com o nome '$new_name'." >&2
-    exit 1
+    err "Já existe uma máquina configurada com o nome '$new_name'."
+    return 1
   fi
 
-  echo "✨ Configurando nova máquina: $new_name"
-  echo ""
+  title "✨ Configurando nova máquina: $new_name"
+  echo
 
-  # Pergunta 1: Tipo de sistema
   echo "1. Qual o tipo de instalação para '$new_name'?"
   echo "   [1] Home Manager standalone (Ubuntu, Debian, Fedora, Arch) [padrão]"
   echo "   [2] NixOS completo"
@@ -173,8 +1576,7 @@ cmd_new_host() {
   read -r -p "Escolha [1 ou 2, padrão: 1]: " answer_type || true
   local type_choice="${answer_type:-1}"
 
-  # Pergunta 2: Ambiente gráfico
-  echo ""
+  echo
   echo "2. Qual ambiente gráfico deseja usar?"
   echo "   [1] bspwm (leve, X11) [padrão]"
   echo "   [2] dwm (ultraleve em C, X11)"
@@ -190,13 +1592,16 @@ cmd_new_host() {
     *) chosen_desktop="bspwm" ;;
   esac
 
-  # Pergunta 3: Tema de cores
-  echo ""
+  echo
   echo "3. Qual tema de cores deseja usar inicialmente?"
   echo "   (Exemplos: catppuccin-mocha, dracula, nord, tokyo-night, gruvbox-dark)"
   local answer_theme=""
   read -r -p "Tema [padrão: catppuccin-mocha]: " answer_theme || true
   local theme_choice="${answer_theme:-catppuccin-mocha}"
+  if ! is_valid_theme "$theme_choice"; then
+    warn "O tema '$theme_choice' não existe; usando catppuccin-mocha."
+    theme_choice="catppuccin-mocha"
+  fi
 
   local target_dir
   local is_hm=true
@@ -208,92 +1613,269 @@ cmd_new_host() {
     target_dir="$hm_dir"
   fi
 
-  echo ""
-  echo "==> 📁 Criando arquivos a partir de templates/host em $target_dir..."
+  echo
+  info "Criando arquivos a partir de templates/host em ${target_dir#"$REPO_DIR/"}..."
   mkdir -p "$target_dir"
   cp "$REPO_DIR/templates/host/settings.nix" "$target_dir/settings.nix"
+  cp "$REPO_DIR/templates/host/apps.nix" "$target_dir/apps.nix"
   cp "$REPO_DIR/templates/host/default.nix" "$target_dir/default.nix"
 
   if [ "$theme_choice" != "catppuccin-mocha" ]; then
     sed -i "s/theme.name = \"catppuccin-mocha\";/theme.name = \"$theme_choice\";/" "$target_dir/settings.nix"
   fi
 
-  echo "==> 📝 Registrando '$new_name' em hosts.nix..."
+  info "Registrando '$new_name' em hosts.nix..."
   if [ "$is_hm" = true ]; then
     sed -i "/home = {/a \\    $new_name = {\\n      desktop = \"$chosen_desktop\";\\n    };" "$HOSTS_FILE"
   else
     sed -i "/nixos = {/a \\    $new_name = {\\n      desktop = \"$chosen_desktop\";\\n      stateVersion = \"24.11\";\\n    };" "$HOSTS_FILE"
   fi
 
-  echo ""
-  echo "✅ Máquina '$new_name' criada com sucesso!"
-  echo "👉 Arquivo simples de configurações: $target_dir/settings.nix"
-  echo "👉 Registro geral: hosts.nix"
-  echo "👉 Para testar sem aplicar: nx check"
-  echo "👉 Para aplicar nesta máquina: nx apply"
+  validate_nix_file "$target_dir/settings.nix" || return 1
+  validate_nix_file "$target_dir/apps.nix" || return 1
+  if ! validate_nix_file "$HOSTS_FILE"; then
+    err "O hosts.nix ficou inválido. Remova a entrada '$new_name' manualmente."
+    return 1
+  fi
+
+  echo
+  ok "Máquina '$new_name' criada com sucesso!"
+  info "Arquivo fácil: ${target_dir#"$REPO_DIR/"}/settings.nix"
+  info "Programas:     ${target_dir#"$REPO_DIR/"}/apps.nix"
+  info "Teste sem aplicar: ./scripts/nx check"
+  info "Aplicar:           ./scripts/nx apply"
+  if [ "$is_hm" = false ]; then
+    warn "Para NixOS, ainda é preciso gerar o hardware-configuration.nix na máquina."
+    info "Veja docs/INSTALACAO.md."
+  fi
 }
 
-cmd_themes() {
-  echo "🎨 Paletas de cores disponíveis em nixfiles:"
-  echo ""
-  if [ -d "$PALETTES_DIR" ]; then
-    for f in "$PALETTES_DIR"/*.nix; do
-      local base
-      base="$(basename "$f" .nix)"
-      if [ "$base" != "default" ] && [ "${base:0:1}" != "_" ]; then
-        echo "  • $base"
-      fi
-    done
+# ---------------------------------------------------------------------------
+# Documentação e ajuda
+# ---------------------------------------------------------------------------
+cmd_docs() {
+  title "📚 Documentação"
+  local file
+  for file in \
+    "COMECE-AQUI.md" \
+    "docs/GUIA-RAPIDO.md" \
+    "docs/INSTALACAO.md" \
+    "docs/COMANDOS-NX.md" \
+    "docs/ERROS-COMUNS.md" \
+    "docs/HOSTS.md" \
+    "docs/GLOSSARIO.md"; do
+    if [ -f "$REPO_DIR/$file" ]; then
+      printf '  • %s\n' "$file"
+    fi
+  done
+  echo
+  info "Comece por: COMECE-AQUI.md"
+}
+
+show_help() {
+  cat <<'EOF'
+❄️  nx — Assistente do Nixfiles
+
+Uso:
+  nx                         Abre o menu amigável
+  nx <comando> [argumentos]
+
+Dia a dia:
+  status                     Mostra seu computador, tema e caminhos
+  edit [settings|apps]       Abre o arquivo certo para editar (com backup)
+  doctor                     Verifica o que está faltando e como corrigir
+  apply [--yes] [--dry-run]  Valida, mostra o diff e aplica (via nix-capped)
+  undo                       Volta para a geração anterior
+  history                    Lista as gerações salvas
+  diff [--full]              Mostra as mudanças pendentes
+
+Aparência:
+  tema [nome]                Lista ou troca o tema
+  cor [nome]                 Troca a cor de destaque
+  wallpaper [caminho]        Troca a pasta/imagem de wallpaper
+  monitor                    Ajusta o monitor principal
+
+Programas:
+  apps                       Lista os programas
+  apps search <termo>        Busca no catálogo local
+  apps add <nome> [canal]    Adiciona um programa
+  apps channel <nome> <canal> Muda o canal do Nixpkgs de um programa
+  apps remove <nome>         Remove um programa
+
+Manutenção:
+  check                      Valida o repositório com limite de recursos
+  update                     Atualiza o flake.lock
+  new-host <nome>            Cria uma nova máquina
+  restore                    Restaura o último backup
+  docs                       Mostra os caminhos da documentação
+  themes                     Lista as paletas disponíveis
+  search <pacote>            Busca pacotes no Nixpkgs
+  version                    Mostra a versão do nx
+  rollback                   Mesmo que undo (nome antigo)
+  list-generations           Mesmo que history (nome antigo)
+
+Exemplos:
+  ./scripts/nx
+  ./scripts/nx apps add firefox
+  ./scripts/nx apps add opencode-desktop unstable
+  ./scripts/nx tema dracula
+  ./scripts/nx apply
+
+Comece por: COMECE-AQUI.md
+EOF
+}
+
+cmd_version() {
+  printf 'nx %s\n' "$NX_VERSION"
+}
+
+# ---------------------------------------------------------------------------
+# Menu
+# ---------------------------------------------------------------------------
+apps_menu() {
+  while true; do
+    title "📦 Programas"
+    echo "1) Listar instalados"
+    echo "2) Adicionar programa"
+    echo "3) Remover programa"
+    echo "4) Buscar programa"
+    echo "5) Mudar canal do Nixpkgs de um programa"
+    echo "0) Voltar"
+    local choice=""
+    read -r -p "Escolha: " choice || return 0
+    case "$choice" in
+      1) cmd_apps_list || true; pause ;;
+      2) cmd_apps_add || true; pause ;;
+      3) cmd_apps_remove || true; pause ;;
+      4) cmd_apps_search || true; pause ;;
+      5) cmd_apps_channel || true; pause ;;
+      0) return 0 ;;
+      *) warn "Opção inválida."; pause ;;
+    esac
+  done
+}
+
+cmd_menu() {
+  while true; do
+    local host
+    host="$(detect_hostname)"
+    local theme
+    theme="$(get_setting_value 'theme.name' "$(settings_file)")"
+    clear 2>/dev/null || true
+    printf '%s❄️  Nixfiles — Assistente%s\n' "$C_BOLD" "$C_RESET"
+    printf 'Computador: %s     Tema: %s\n\n' "${host:-?}" "${theme:-?}"
+    echo "1) Ver meu computador"
+    echo "2) Trocar tema"
+    echo "3) Trocar cor de destaque"
+    echo "4) Programas"
+    echo "5) Papel de parede"
+    echo "6) Monitores"
+    echo "7) Aplicar mudanças"
+    echo "8) Desfazer última mudança"
+    echo "9) Ver histórico"
+    echo "10) Resolver problemas (doctor)"
+    echo "11) Editar configuração"
+    echo "12) Documentação"
+    echo "0) Sair"
+    echo
+    local choice=""
+    read -r -p "Escolha: " choice || return 0
+    case "$choice" in
+      1) cmd_status || true; pause ;;
+      2) cmd_theme || true; pause ;;
+      3) cmd_accent || true; pause ;;
+      4) apps_menu ;;
+      5) cmd_wallpaper || true; pause ;;
+      6) cmd_monitor || true; pause ;;
+      7) cmd_apply || true; pause ;;
+      8) cmd_undo || true; pause ;;
+      9) cmd_history || true; pause ;;
+      10) cmd_doctor || true; pause ;;
+      11) cmd_edit || true; pause ;;
+      12) cmd_docs || true; pause ;;
+      0) return 0 ;;
+      *) warn "Opção inválida."; pause ;;
+    esac
+  done
+}
+
+# ---------------------------------------------------------------------------
+# Check e update (mantidos)
+# ---------------------------------------------------------------------------
+cmd_check() {
+  cd "$REPO_DIR"
+  info "Executando verificação de integridade (50% de CPU, 50% de RAM e até 60% de swap)..."
+  if [ "${NX_LOW_MEMORY:-0}" = "1" ] || [ "${NX_LOW_MEMORY:-false}" = "true" ]; then
+    info "Modo econômico ativo (40% de CPU, 40% de RAM e até 60% de swap)."
   fi
-  echo ""
-  echo "💡 Para usar uma paleta, edite a linha 'theme.name = \"<nome>\";' no arquivo settings.nix da sua máquina."
+  if command -v nix-check-capped >/dev/null 2>&1; then
+    nix-check-capped "$@"
+  elif [ -x "$REPO_DIR/scripts/nix-check-capped" ]; then
+    "$REPO_DIR/scripts/nix-check-capped" "$@"
+  elif [ -x "$REPO_DIR/scripts/nix-capped" ]; then
+    "$REPO_DIR/scripts/nix-capped" nix flake check --no-build "$@"
+  else
+    nix-capped nix flake check --no-build "$@"
+  fi
+}
+
+cmd_update() {
+  cd "$REPO_DIR"
+  info "Atualizando dependências no flake.lock..."
+  nix flake update "$@"
 }
 
 cmd_search() {
   local query="${1:-}"
   if [ -z "$query" ]; then
-    echo "❌ Erro: Informe o termo de busca." >&2
-    echo "Uso: nx search <nome-do-pacote>" >&2
-    exit 1
+    err "Informe o termo de busca."
+    info "Uso: ./scripts/nx search <nome-do-pacote>"
+    return 1
   fi
-  echo "==> 🔍 Buscando por '$query' no Nixpkgs..."
+  info "Buscando por '$query' no Nixpkgs..."
   nix search nixpkgs "$query"
 }
 
-ACTION="${1:-help}"
-shift || true
+# ---------------------------------------------------------------------------
+# Entrada principal
+# ---------------------------------------------------------------------------
+ACTION="${1:-}"
+if [ -n "$ACTION" ]; then
+  shift || true
+fi
 
 case "$ACTION" in
-  apply)
-    cmd_apply "$@"
+  ""|menu)
+    if [ -t 0 ]; then
+      cmd_menu
+    else
+      show_help
+    fi
     ;;
-  check)
-    cmd_check "$@"
-    ;;
-  update)
-    cmd_update "$@"
-    ;;
-  rollback)
-    cmd_rollback "$@"
-    ;;
-  list-generations)
-    cmd_list_generations "$@"
-    ;;
-  new-host)
-    cmd_new_host "$@"
-    ;;
-  themes)
-    cmd_themes "$@"
-    ;;
-  search)
-    cmd_search "$@"
-    ;;
-  help|--help|-h)
-    show_help
-    ;;
+  status|info|meu-computador) cmd_status ;;
+  edit|editar) cmd_edit "$@" ;;
+  doctor|medico|diagnostico) cmd_doctor ;;
+  apply|aplicar) cmd_apply "$@" ;;
+  undo|rollback|desfazer) cmd_undo ;;
+  history|historico|geracoes|list-generations|listar-geracoes) cmd_history ;;
+  diff|diferencas) cmd_diff "$@" ;;
+  restore|restaurar) cmd_restore "$@" ;;
+  theme|tema) cmd_theme "$@" ;;
+  accent|cor|destaque) cmd_accent "$@" ;;
+  themes|temas|paletas) cmd_themes ;;
+  wallpaper|papel-de-parede|fundo) cmd_wallpaper "$@" ;;
+  monitor|monitores) cmd_monitor ;;
+  apps|programas) cmd_apps "$@" ;;
+  check|verificar) cmd_check "$@" ;;
+  update|atualizar) cmd_update "$@" ;;
+  new-host|nova-maquina) cmd_new_host "$@" ;;
+  docs|documentacao|ajuda-docs) cmd_docs ;;
+  search|buscar) cmd_search "$@" ;;
+  version|versao) cmd_version ;;
+  help|--help|-h) show_help ;;
   *)
-    echo "❌ Comando desconhecido: '$ACTION'" >&2
-    echo "Execute 'nx help' para ver a lista de comandos disponíveis." >&2
+    err "Comando desconhecido: '$ACTION'"
+    info "Execute './scripts/nx help' para ver a lista de comandos."
     exit 1
     ;;
 esac

@@ -27,12 +27,6 @@
     ];
   };
 
-  # CLI programs to install by name
-  my.apps.cli = [ ];
-
-  # GUI programs to install by name
-  my.apps.gui = [ ];
-
   system.programs = {
     console = {
       bat.enable = true;

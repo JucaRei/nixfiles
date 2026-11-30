@@ -27,19 +27,5 @@
     ];
   };
 
-  # CLI programs to install by name
-  my.apps.cli = [
-    "libva-utils"
-    "vdpauinfo"
-    "mesa-demos"
-    "lm_sensors"
-    "gptfdisk"
-    "cifs-utils"
-    "samba"
-  ];
-
-  # GUI programs to install by name
-  my.apps.gui = [ ];
-
   networking.hostName = "rocinante";
 }

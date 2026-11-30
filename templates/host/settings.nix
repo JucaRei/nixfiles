@@ -26,15 +26,4 @@
       }
     ];
   };
-
-  # CLI programs to install by name
-  my.apps.cli = [
-    # "htop"
-    # "ripgrep"
-  ];
-
-  # GUI programs to install by name
-  my.apps.gui = [
-    # "firefox"
-  ];
 }

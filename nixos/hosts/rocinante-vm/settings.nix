@@ -27,19 +27,5 @@
     ];
   };
 
-  # CLI programs to install by name
-  my.apps.cli = [
-    "brightnessctl"
-    "pamixer"
-    "pavucontrol"
-    "ffmpeg"
-    "mesa-demos"
-    "lm_sensors"
-    "spice-vdagent"
-  ];
-
-  # GUI programs to install by name
-  my.apps.gui = [ ];
-
   networking.hostName = "rocinante-vm";
 }

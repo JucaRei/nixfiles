@@ -2,6 +2,7 @@
 _: {
   imports = [
     ./settings.nix
+    ./apps.nix
     ./avancado.nix
   ];
 }

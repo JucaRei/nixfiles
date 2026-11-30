@@ -7,6 +7,8 @@ result
 .qwen*
 .test_ssh.sh
 .snapshots/
+.nx-backups/
+.nx-logs/
 docs/OPTIONS.md
 install.sh
 install-rsync.sh

@@ -1,0 +1,100 @@
+# Catálogo de programas do Nixfiles (nome no Nixpkgs<TAB>nome amigável<TAB>categoria<TAB>tipo)
+# tipo: cli = programa de terminal | gui = programa com janela
+firefox	navegador Firefox	navegador	gui
+chromium	navegador Chromium	navegador	gui
+google-chrome	navegador Google Chrome	navegador	gui
+brave	navegador Brave	navegador	gui
+vivaldi	navegador Vivaldi	navegador	gui
+tor-browser	navegador Tor	navegador	gui
+thunderbird	email Thunderbird	email	gui
+discord	Discord	comunicação	gui
+telegram-desktop	Telegram	comunicação	gui
+signal-desktop	Signal	comunicação	gui
+element-desktop	Element (Matrix)	comunicação	gui
+zoom-us	Zoom	comunicação	gui
+slack	Slack	comunicação	gui
+vscode	Visual Studio Code	desenvolvimento	gui
+vscodium	VSCodium	desenvolvimento	gui
+neovim	Neovim	desenvolvimento	cli
+emacs	Emacs	desenvolvimento	gui
+zed-editor	Zed Editor	desenvolvimento	gui
+opencode-desktop	OpenCode Desktop	desenvolvimento	gui
+jetbrains-toolbox	JetBrains Toolbox	desenvolvimento	gui
+obsidian	Obsidian (notas)	produtividade	gui
+logseq	Logseq (notas)	produtividade	gui
+joplin-desktop	Joplin (notas)	produtividade	gui
+libreoffice	LibreOffice	escritório	gui
+onlyoffice-desktopeditors	OnlyOffice	escritório	gui
+gimp	GIMP (imagens)	multimídia	gui
+inkscape	Inkscape (vetores)	multimídia	gui
+krita	Krita (pintura)	multimídia	gui
+blender	Blender (3D)	multimídia	gui
+vlc	VLC (vídeos)	multimídia	gui
+mpv	MPV (vídeos)	multimídia	gui
+spotify	Spotify	multimídia	gui
+audacity	Audacity (áudio)	multimídia	gui
+obs-studio	OBS Studio (gravação)	multimídia	gui
+gpu-screen-recorder	Gravador de tela (GPU)	multimídia	cli
+handbrake	HandBrake (conversão)	multimídia	gui
+kdenlive	Kdenlive (edição de vídeo)	multimídia	gui
+htop	Monitor de processos	terminal	cli
+btop	Monitor de processos (bonito)	terminal	cli
+ripgrep	Busca em arquivos (rg)	terminal	cli
+fd	Busca de arquivos (fd)	terminal	cli
+fzf	Seletor difuso (fzf)	terminal	cli
+bat	Visualizador de arquivos (bat)	terminal	cli
+eza	Listagem colorida (eza)	terminal	cli
+lazygit	Interface git no terminal	terminal	cli
+git	Git	desenvolvimento	cli
+gh	GitHub CLI	desenvolvimento	cli
+jq	Manipulador JSON	terminal	cli
+yq	Manipulador YAML	terminal	cli
+curl	Download HTTP (curl)	terminal	cli
+wget	Download HTTP (wget)	terminal	cli
+tmux	Multiplexador de terminal	terminal	cli
+zellij	Multiplexador moderno	terminal	cli
+fastfetch	Informações do sistema	terminal	cli
+duf	Uso de disco (duf)	terminal	cli
+tree	Árvore de diretórios	terminal	cli
+unzip	Descompactar ZIP	terminal	cli
+zip	Compactar ZIP	terminal	cli
+p7zip	Compactar/descompactar 7z	terminal	cli
+rclone	Sincronização em nuvem	terminal	cli
+rsync	Sincronização de arquivos	terminal	cli
+openssh	Cliente/servidor SSH	terminal	cli
+docker	Contêineres Docker	desenvolvimento	cli
+docker-compose	Compose do Docker	desenvolvimento	cli
+podman	Contêineres Podman	desenvolvimento	cli
+kubectl	Kubernetes CLI	desenvolvimento	cli
+helm	Helm (Kubernetes)	desenvolvimento	cli
+terraform	Terraform	desenvolvimento	cli
+ansible	Ansible	desenvolvimento	cli
+python3	Python 3	desenvolvimento	cli
+nodejs	Node.js	desenvolvimento	cli
+go	Go	desenvolvimento	cli
+rustc	Rust (compilador)	desenvolvimento	cli
+cargo	Rust (Cargo)	desenvolvimento	cli
+jdk	Java JDK	desenvolvimento	cli
+gcc	GCC (compilador C/C++)	desenvolvimento	cli
+steam	Steam	jogos	gui
+lutris	Lutris	jogos	gui
+heroic	Heroic Games Launcher	jogos	gui
+prismlauncher	Prism Launcher (Minecraft)	jogos	gui
+keepassxc	KeePassXC (senhas)	segurança	gui
+bitwarden	Bitwarden (senhas)	segurança	gui
+syncthing	Syncthing (sincronização)	utilitário	gui
+nextcloud-client	Nextcloud	utilitário	gui
+remmina	Remmina (acesso remoto)	utilitário	gui
+filezilla	FileZilla (FTP)	utilitário	gui
+transmission-gtk	Transmission (torrent)	utilitário	gui
+qbittorrent	qBittorrent (torrent)	utilitário	gui
+scrcpy	Espelhar celular Android	utilitário	cli
+rustdesk	RustDesk (acesso remoto)	utilitário	gui
+solaar	Configurar mouse Logitech	utilitário	gui
+pavucontrol	Controle de áudio	utilitário	gui
+pamixer	Volume pelo terminal	terminal	cli
+brightnessctl	Brilho pelo terminal	terminal	cli
+gparted	GParted (partições)	utilitário	gui
+gnome-disk-utility	Discos (GNOME)	utilitário	gui
+virt-manager	Virt-Manager (máquinas virtuais)	utilitário	gui
+qemu	QEMU (máquinas virtuais)	desenvolvimento	cli

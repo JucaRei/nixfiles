@@ -11,7 +11,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 FILES=()
 if [ $# -eq 1 ] && [ -d "$1" ]; then
   ROOT_DIR="$1"
-  for f in "$ROOT_DIR"/home-manager/hosts/*/settings.nix "$ROOT_DIR"/nixos/hosts/*/settings.nix "$ROOT_DIR"/templates/host/settings.nix; do
+  for f in "$ROOT_DIR"/home-manager/hosts/*/settings.nix "$ROOT_DIR"/home-manager/hosts/*/apps.nix "$ROOT_DIR"/nixos/hosts/*/settings.nix "$ROOT_DIR"/nixos/hosts/*/apps.nix "$ROOT_DIR"/templates/host/settings.nix "$ROOT_DIR"/templates/host/apps.nix; do
     [ -f "$f" ] && FILES+=("$f")
   done
 elif [ $# -gt 0 ]; then
@@ -19,13 +19,13 @@ elif [ $# -gt 0 ]; then
     [ -f "$arg" ] && FILES+=("$arg")
   done
 else
-  for f in "$REPO_ROOT"/home-manager/hosts/*/settings.nix "$REPO_ROOT"/nixos/hosts/*/settings.nix "$REPO_ROOT"/templates/host/settings.nix; do
+  for f in "$REPO_ROOT"/home-manager/hosts/*/settings.nix "$REPO_ROOT"/home-manager/hosts/*/apps.nix "$REPO_ROOT"/nixos/hosts/*/settings.nix "$REPO_ROOT"/nixos/hosts/*/apps.nix "$REPO_ROOT"/templates/host/settings.nix "$REPO_ROOT"/templates/host/apps.nix; do
     [ -f "$f" ] && FILES+=("$f")
   done
 fi
 
 if [ ${#FILES[@]} -eq 0 ]; then
-  echo "⚠️ Nenhum arquivo settings.nix encontrado para verificação." >&2
+  echo "⚠️ Nenhum arquivo settings.nix ou apps.nix encontrado para verificação." >&2
   exit 0
 fi
 
@@ -95,10 +95,10 @@ done
 
 if [ "$FAILED" -ne 0 ]; then
   echo "" >&2
-  echo "💡 Dica: Os arquivos settings.nix devem conter apenas atribuições simples (ex: tema, programas, monitores)." >&2
+  echo "💡 Dica: Os arquivos settings.nix e apps.nix devem conter apenas atribuições simples (ex: tema, programas, monitores)." >&2
   echo "   Configurações avançadas com 'let', 'lib.' ou 'mk*' devem ficar em 'avancado.nix'." >&2
   exit 1
 fi
 
-echo "✔ Todos os arquivos settings.nix são simples e válidos."
+echo "✔ Todos os arquivos settings.nix e apps.nix são simples e válidos."
 exit 0

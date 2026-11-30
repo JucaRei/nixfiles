@@ -27,24 +27,6 @@
     ];
   };
 
-  # CLI programs to install by name
-  my.apps.cli = [
-    "direnv"
-    "nix-direnv"
-    "nil"
-    "nh"
-    "libva-utils"
-    "intel-gpu-tools"
-    "scrcpy"
-    "gpu-screen-recorder-gtk"
-  ];
-
-  # GUI programs to install by name
-  my.apps.gui = [ 
-    "antigravity-app" 
-    "obsidian"
-  ];
-
   system.programs = {
     browsers = {
       chromium = {

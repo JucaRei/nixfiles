@@ -31,7 +31,7 @@ let
           ERR="[bspwm-lock] ERRO: Pré-requisitos de autenticação PAM ausentes no host!\n"
           [ ! -f /etc/pam.d/i3lock ] && ERR="''${ERR}  - Falta o arquivo de serviço: /etc/pam.d/i3lock\n"
           [ ! -x /run/wrappers/bin/unix_chkpwd ] && ERR="''${ERR}  - Falta o helper setuid: /run/wrappers/bin/unix_chkpwd\n"
-          ERR="''${ERR}\nExecute os comandos de configuração do PAM e dos wrappers descritos no WIKI.md para poder desbloquear a tela com sua senha."
+          ERR="''${ERR}\nExecute os comandos de configuração do PAM e dos wrappers descritos em docs/INSTALACAO.md (seção PAM) ou docs/REFERENCIA/ARQUITETURA.md para poder desbloquear a tela com sua senha."
           echo -e "$ERR" >&2
           notify-send -u critical -i dialog-error "BSPWM Lock" "Falha PAM: configure /etc/pam.d/i3lock e /run/wrappers/bin/unix_chkpwd para poder desbloquear com sua senha." 2>/dev/null || true
           exit 1
