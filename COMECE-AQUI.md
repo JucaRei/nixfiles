@@ -8,6 +8,8 @@ Você **não precisa saber Nix** para as tarefas do dia a dia. O assistente `nx`
 
 ## 🚀 Em 3 passos
 
+> 🌟 Primeira vez nesta máquina? Rode `./scripts/nx start` para um diagnóstico guiado.
+
 Abra um terminal na pasta do repositório:
 
 ```bash

@@ -22,9 +22,7 @@ let
   # "stable" é o nixpkgs do flake; os demais vêm dos overlays de canais extras.
   packageSets = {
     stable = pkgs;
-    unstable = pkgs.unstable;
-    oldstable = pkgs.oldstable;
-    older = pkgs.older;
+    inherit (pkgs) unstable oldstable older;
   };
 
   # Resolve o pacote no canal do programa (ou no canal padrão) com erro amigável.

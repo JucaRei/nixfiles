@@ -6,9 +6,18 @@ let
     final: input:
     import input {
       inherit (final.stdenv.hostPlatform) system;
-      config = nixpkgsConfig // {
-        permittedInsecurePackages = final.config.permittedInsecurePackages or [ ];
-      };
+      config =
+        nixpkgsConfig
+        // {
+          permittedInsecurePackages = final.config.permittedInsecurePackages or [ ];
+        }
+        // final.lib.optionalAttrs (final.config ? allowInsecurePredicate) {
+          # Repassa o predicado do host para os canais extras (unstable, oldstable,
+          # older). Sem isso, pacotes inseguros aceitos por predicado no host
+          # (ex.: broadcom-sta do kernel do unstable no rocinante) continuam
+          # bloqueados na instância do canal.
+          inherit (final.config) allowInsecurePredicate;
+        };
     };
 in
 {

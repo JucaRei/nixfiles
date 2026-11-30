@@ -332,6 +332,23 @@ let
                 ${pkgs.bash}/bin/bash ${self}/scripts/check-settings.sh ${self}
                 touch $out
               '';
+
+          nx-tests =
+            pkgs.runCommand "check-nx"
+              {
+                nativeBuildInputs = [
+                  pkgs.bash
+                  pkgs.coreutils
+                  pkgs.gawk
+                  pkgs.gnused
+                  pkgs.gnugrep
+                  pkgs.nix
+                ];
+              }
+              ''
+                ${pkgs.bash}/bin/bash ${self}/scripts/tests/nx-smoke.sh ${self}
+                touch $out
+              '';
         };
       in
       # Todos os hosts atuais são x86_64; evita avaliar em aarch64.

@@ -10,6 +10,7 @@ Configuração declarativa com **Nix Flakes** para **NixOS** e **Home Manager** 
 
 ```bash
 ./scripts/nx          # menu amigável
+./scripts/nx start    # primeiros passos e diagnóstico guiado
 ./scripts/nx status   # mostra sua máquina e os caminhos
 ./scripts/nx apply    # valida, mostra o diff e aplica com nix-capped
 ./scripts/nx undo     # volta para a geração anterior
@@ -66,8 +67,10 @@ docs/            # documentação
 ## ✅ Antes de aplicar
 
 ```bash
+./scripts/nx start        # onboarding desta máquina
 ./scripts/nx doctor       # diagnóstico
 ./scripts/nx diff         # mudanças pendentes
+./scripts/nx audit        # avalia todas as máquinas do flake
 ./scripts/nx apply --dry-run
 ```
 

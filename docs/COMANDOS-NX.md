@@ -27,6 +27,14 @@ Abre o menu interativo com as tarefas do dia a dia.
 ./scripts/nx
 ```
 
+### `nx start`
+
+Guia os primeiros passos nesta máquina: confere se o host está registrado, se os arquivos existem e se o Home Manager (ou `sudo`) está disponível. No fim, mostra a ordem recomendada de comandos.
+
+```bash
+./scripts/nx start
+```
+
 ### `nx status`
 
 Mostra o computador atual, sistema, usuário, caminhos dos arquivos, tema, cor, monitores e quantidade de programas.
@@ -239,6 +247,15 @@ Remove um programa do `apps.nix`.
 ---
 
 ## Manutenção
+
+### `nx audit [--skip-iso]`
+
+Avalia todas as `homeConfigurations` e `nixosConfigurations` do flake, sem construir nada. Mostra o tempo de cada host e aponta erros de avaliação.
+
+```bash
+./scripts/nx audit
+./scripts/nx audit --skip-iso   # ignora as imagens ISO (mais rápido)
+```
 
 ### `nx check`
 

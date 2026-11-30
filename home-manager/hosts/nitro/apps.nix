@@ -2,23 +2,25 @@
 # Adicione ou remova nomes e rode: ./scripts/nx apply
 # Programas com janela (GUI) recebem aceleração gráfica automaticamente.
 {
-  my.apps.channel = "stable";
+  my.apps = {
+    channel = "stable";
 
-  my.apps.channels = {
-    opencode-desktop = "unstable";
+    channels = {
+      opencode-desktop = "unstable";
+    };
+
+    cli = [
+      "intel-media-driver"
+      "scrcpy"
+      "solaar"
+    ];
+
+    gui = [
+      "mdhero"
+      "antigravity-app"
+      "rustdesk"
+      "obsidian"
+      "opencode-desktop"
+    ];
   };
-
-  my.apps.cli = [
-    "intel-media-driver"
-    "scrcpy"
-    "solaar"
-  ];
-
-  my.apps.gui = [
-    "mdhero"
-    "antigravity-app"
-    "rustdesk"
-    "obsidian"
-    "opencode-desktop"
-  ];
 }

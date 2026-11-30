@@ -522,7 +522,7 @@ read_app_list() {
   local file="${2:-$(apps_file)}"
   [ -f "$file" ] || return 0
   awk -v key="$key" '
-    $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { inlist = 1; next }
+    $0 ~ ("^[[:space:]]*(my\\.apps\\.)?" key "[[:space:]]*=[[:space:]]*\\[") { inlist = 1; next }
     inlist && /\]/ { inlist = 0 }
     inlist {
       line = $0
@@ -539,7 +539,7 @@ read_app_channels() {
   [ -f "$file" ] || return 0
   awk '
     BEGIN { inblock = 0 }
-    /^[[:space:]]*my\.apps\.channels[[:space:]]*=[[:space:]]*\{/ { inblock = 1; next }
+    /^[[:space:]]*(my\.apps\.)?channels[[:space:]]*=[[:space:]]*\{/ { inblock = 1; next }
     inblock && /^[[:space:]]*\}/ { inblock = 0; next }
     inblock {
       line = $0
@@ -557,13 +557,19 @@ read_app_channels() {
   ' "$file"
 }
 
+read_app_default_channel() {
+  local file="${1:-$(apps_file)}"
+  [ -f "$file" ] || return 0
+  sed -n -E 's/^[[:space:]]*(my\.apps\.)?channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\2/p' "$file" | head -n 1
+}
+
 load_apps() {
   local file
   file="$(apps_file)"
-  mapfile -t APP_CLI < <(read_app_list 'my.apps.cli' "$file")
-  mapfile -t APP_GUI < <(read_app_list 'my.apps.gui' "$file")
+  mapfile -t APP_CLI < <(read_app_list 'cli' "$file")
+  mapfile -t APP_GUI < <(read_app_list 'gui' "$file")
 
-  APP_DEFAULT_CHANNEL="$(get_setting_value 'my.apps.channel' "$file" || true)"
+  APP_DEFAULT_CHANNEL="$(read_app_default_channel "$file" || true)"
   APP_DEFAULT_CHANNEL="${APP_DEFAULT_CHANNEL:-stable}"
   if ! channel_is_valid "$APP_DEFAULT_CHANNEL"; then
     warn "Canal padrão inválido em apps.nix: '$APP_DEFAULT_CHANNEL'. Usando stable."
@@ -653,35 +659,37 @@ save_apps() {
     printf '#  Você também pode editar à mão e rodar: ./scripts/nx apply\n'
     printf '# ============================================================\n'
     printf '{\n'
+    printf '  my.apps = {\n'
     local app key
     if [ "$APP_DEFAULT_CHANNEL" != "stable" ]; then
-      printf '  my.apps.channel = "%s";\n\n' "$APP_DEFAULT_CHANNEL"
+      printf '    channel = "%s";\n\n' "$APP_DEFAULT_CHANNEL"
     fi
     if [ "${#APP_CHANNELS[@]}" -gt 0 ]; then
-      printf '  my.apps.channels = {\n'
+      printf '    channels = {\n'
       for key in "${APP_CHANNEL_ORDER[@]}"; do
-        [ -n "${APP_CHANNELS[$key]:-}" ] && printf '    %s = "%s";\n' "$key" "${APP_CHANNELS[$key]}"
+        [ -n "${APP_CHANNELS[$key]:-}" ] && printf '      %s = "%s";\n' "$key" "${APP_CHANNELS[$key]}"
       done
-      printf '  };\n\n'
+      printf '    };\n\n'
     fi
     if [ "${#APP_CLI[@]}" -eq 0 ]; then
-      printf '  my.apps.cli = [ ];\n\n'
+      printf '    cli = [ ];\n\n'
     else
-      printf '  my.apps.cli = [\n'
+      printf '    cli = [\n'
       for app in "${APP_CLI[@]}"; do
-        printf '    "%s"\n' "$app"
+        printf '      "%s"\n' "$app"
       done
-      printf '  ];\n\n'
+      printf '    ];\n\n'
     fi
     if [ "${#APP_GUI[@]}" -eq 0 ]; then
-      printf '  my.apps.gui = [ ];\n'
+      printf '    gui = [ ];\n'
     else
-      printf '  my.apps.gui = [\n'
+      printf '    gui = [\n'
       for app in "${APP_GUI[@]}"; do
-        printf '    "%s"\n' "$app"
+        printf '      "%s"\n' "$app"
       done
-      printf '  ];\n'
+      printf '    ];\n'
     fi
+    printf '  };\n'
     printf '}\n'
   } > "$file"
 }
@@ -1028,6 +1036,87 @@ cmd_status() {
   info "Editar configuração: ./scripts/nx edit"
   info "Aplicar mudanças:    ./scripts/nx apply"
   info "Desfazer:            ./scripts/nx undo"
+}
+
+# ---------------------------------------------------------------------------
+# Primeiros passos (onboarding)
+# ---------------------------------------------------------------------------
+cmd_start() {
+  local host settings apps
+  host="$(detect_hostname)"
+  settings="$(settings_file)"
+  apps="$(apps_file)"
+  local missing=0
+
+  title "🌟 Primeiros passos"
+  printf 'Vou conferir se esta máquina está pronta para usar o Nixfiles.\n\n'
+
+  if [ -z "$host" ]; then
+    err "Não consegui detectar o nome desta máquina."
+    info "Defina manualmente: NX_HOST=meu-pc ./scripts/nx start"
+    return 1
+  fi
+  ok "Computador detectado: $host ($(host_kind_label))"
+
+  if host_registered "$host"; then
+    ok "Registrado em hosts.nix."
+  else
+    missing=1
+    warn "Ainda não está registrado em hosts.nix."
+    info "Próximo passo: ./scripts/nx new-host $host"
+  fi
+
+  if [ -f "$settings" ]; then
+    ok "Configuração encontrada: ${settings#"$REPO_DIR/"}"
+  else
+    missing=1
+    warn "Falta o arquivo settings.nix desta máquina."
+  fi
+
+  if [ -f "$apps" ]; then
+    ok "Lista de programas encontrada: ${apps#"$REPO_DIR/"}"
+  else
+    missing=1
+    warn "Falta o arquivo apps.nix desta máquina."
+  fi
+
+  if is_nixos; then
+    if command -v sudo >/dev/null 2>&1; then
+      ok "sudo disponível para aplicar no NixOS."
+    else
+      missing=1
+      warn "sudo não encontrado; ele é necessário para aplicar no NixOS."
+    fi
+  else
+    if command -v home-manager >/dev/null 2>&1; then
+      ok "Home Manager encontrado."
+    else
+      missing=1
+      warn "Home Manager não encontrado no PATH."
+      info "Veja docs/INSTALACAO.md para instalar."
+    fi
+  fi
+
+  echo
+  if [ "$missing" -ne 0 ]; then
+    title "🧭 O que fazer agora"
+    info "1. Resolva os avisos acima."
+    info "2. Rode o diagnóstico: ./scripts/nx doctor"
+    info "3. Crie a máquina, se necessário: ./scripts/nx new-host $host"
+    info "4. Volte aqui: ./scripts/nx start"
+    return 1
+  fi
+
+  title "✅ Tudo pronto para começar"
+  info "1. Veja o resumo: ./scripts/nx status"
+  info "2. Confira o ambiente: ./scripts/nx doctor"
+  info "3. Edite a aparência: ./scripts/nx edit"
+  info "4. Instale programas: ./scripts/nx apps add firefox"
+  info "5. Simule a aplicação: ./scripts/nx apply --dry-run"
+  info "6. Aplique de verdade: ./scripts/nx apply"
+  echo
+  info "Guia inicial: COMECE-AQUI.md"
+  info "Problemas:    docs/ERROS-COMUNS.md"
 }
 
 # ---------------------------------------------------------------------------
@@ -1681,6 +1770,7 @@ Uso:
   nx <comando> [argumentos]
 
 Dia a dia:
+  start                      Guia os primeiros passos nesta máquina
   status                     Mostra seu computador, tema e caminhos
   edit [settings|apps]       Abre o arquivo certo para editar (com backup)
   doctor                     Verifica o que está faltando e como corrigir
@@ -1703,6 +1793,7 @@ Programas:
   apps remove <nome>         Remove um programa
 
 Manutenção:
+  audit [--skip-iso]         Avalia todas as máquinas do flake
   check                      Valida o repositório com limite de recursos
   update                     Atualiza o flake.lock
   new-host <nome>            Cria uma nova máquina
@@ -1776,6 +1867,8 @@ cmd_menu() {
     echo "10) Resolver problemas (doctor)"
     echo "11) Editar configuração"
     echo "12) Documentação"
+    echo "13) Primeiros passos"
+    echo "14) Auditar todas as máquinas"
     echo "0) Sair"
     echo
     local choice=""
@@ -1793,6 +1886,8 @@ cmd_menu() {
       10) cmd_doctor || true; pause ;;
       11) cmd_edit || true; pause ;;
       12) cmd_docs || true; pause ;;
+      13) cmd_start || true; pause ;;
+      14) cmd_audit || true; pause ;;
       0) return 0 ;;
       *) warn "Opção inválida."; pause ;;
     esac
@@ -1808,14 +1903,22 @@ cmd_check() {
   if [ "${NX_LOW_MEMORY:-0}" = "1" ] || [ "${NX_LOW_MEMORY:-false}" = "true" ]; then
     info "Modo econômico ativo (40% de CPU, 40% de RAM e até 60% de swap)."
   fi
-  if command -v nix-check-capped >/dev/null 2>&1; then
-    nix-check-capped "$@"
-  elif [ -x "$REPO_DIR/scripts/nix-check-capped" ]; then
-    "$REPO_DIR/scripts/nix-check-capped" "$@"
+  if command -v nix-capped >/dev/null 2>&1; then
+    nix-capped nix flake check --no-build "$@"
   elif [ -x "$REPO_DIR/scripts/nix-capped" ]; then
     "$REPO_DIR/scripts/nix-capped" nix flake check --no-build "$@"
   else
-    nix-capped nix flake check --no-build "$@"
+    nix flake check --no-build "$@"
+  fi
+}
+
+cmd_audit() {
+  cd "$REPO_DIR"
+  if [ -x "$REPO_DIR/scripts/audit-hosts.sh" ]; then
+    "$REPO_DIR/scripts/audit-hosts.sh" "$@"
+  else
+    err "Script de auditoria não encontrado: scripts/audit-hosts.sh"
+    return 1
   fi
 }
 
@@ -1852,6 +1955,7 @@ case "$ACTION" in
       show_help
     fi
     ;;
+  start|comecar|começar|welcome|boas-vindas|onboarding|primeiros-passos) cmd_start ;;
   status|info|meu-computador) cmd_status ;;
   edit|editar) cmd_edit "$@" ;;
   doctor|medico|diagnostico) cmd_doctor ;;
@@ -1866,6 +1970,7 @@ case "$ACTION" in
   wallpaper|papel-de-parede|fundo) cmd_wallpaper "$@" ;;
   monitor|monitores) cmd_monitor ;;
   apps|programas) cmd_apps "$@" ;;
+  audit|auditar) cmd_audit "$@" ;;
   check|verificar) cmd_check "$@" ;;
   update|atualizar) cmd_update "$@" ;;
   new-host|nova-maquina) cmd_new_host "$@" ;;

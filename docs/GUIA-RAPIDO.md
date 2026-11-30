@@ -136,14 +136,16 @@ Programas ficam no arquivo `apps.nix` da sua máquina, separados em:
 
 ```nix
 {
-  my.apps.cli = [
-    "htop"
-    "ripgrep"
-  ];
+  my.apps = {
+    cli = [
+      "htop"
+      "ripgrep"
+    ];
 
-  my.apps.gui = [
-    "firefox"
-  ];
+    gui = [
+      "firefox"
+    ];
+  };
 }
 ```
 
@@ -157,15 +159,17 @@ Não sabe o nome oficial do pacote? Use:
 
 ```nix
 {
-  my.apps.channel = "stable"; # stable, unstable, oldstable ou older
+  my.apps = {
+    channel = "stable"; # stable, unstable, oldstable ou older
 
-  my.apps.channels = {
-    opencode-desktop = "unstable";
+    channels = {
+      opencode-desktop = "unstable";
+    };
+
+    gui = [
+      "opencode-desktop"
+    ];
   };
-
-  my.apps.gui = [
-    "opencode-desktop"
-  ];
 }
 ```
 

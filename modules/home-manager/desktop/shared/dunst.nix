@@ -32,8 +32,7 @@ in
         global = {
           font = "Inter 10";
           corner_radius = 12;
-          origin = cfg.origin;
-          offset = cfg.offset;
+          inherit (cfg) origin offset;
           follow = "mouse";
           width = "(260, 420)";
           height = "(50, 240)";
