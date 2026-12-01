@@ -53,6 +53,11 @@ pkgs: {
     nix-capped = pkgs.callPackage ./tools/nix-capped { };
   };
 
+  # Attic
+  attic-push = pkgs.callPackage ./system/attic-push {
+    attic-client = pkgs.unstable.attic-client;
+  };
+
   # Browser front-end
   headscale-ui = pkgs.callPackage ./tools/headscale-ui { };
   vuetorrent-ui = pkgs.callPackage ./tools/vuetorrent-ui { };

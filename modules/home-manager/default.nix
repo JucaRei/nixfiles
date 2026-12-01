@@ -23,6 +23,7 @@ let
 in
 {
   imports = [
+    ./attic-push.nix
     ./system
     ./desktop/theme
     ./desktop/environments
