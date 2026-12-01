@@ -12,6 +12,8 @@ HOSTS_FILE="$REPO_DIR/hosts.nix"
 PALETTES_DIR="$REPO_DIR/modules/home-manager/desktop/theme/palettes"
 APPS_CATALOG="$REPO_DIR/data/programas.tsv"
 BACKUP_DIR="$REPO_DIR/.nx-backups"
+BACKUP_SNAPSHOT_DIR="$BACKUP_DIR/snapshots"
+BACKUP_KEEP_DEFAULT=10
 LOG_DIR="$REPO_DIR/.nx-logs"
 NX_VERSION="2.0"
 
@@ -144,6 +146,11 @@ validate_nix_file() {
   if [ ! -f "$file" ]; then
     err "Arquivo não encontrado: ${file#"$REPO_DIR/"}"
     return 1
+  fi
+  # Usado pelos testes herméticos (sandbox do Nix), onde /nix/var/nix é
+  # somente leitura. O próprio teste valida a sintaxe em seguida.
+  if [ "${NX_SKIP_VALIDATE:-0}" = "1" ]; then
+    return 0
   fi
   if ! command -v nix-instantiate >/dev/null 2>&1; then
     warn "nix-instantiate não encontrado; não consegui validar a sintaxe."
@@ -1448,6 +1455,15 @@ cmd_apply() {
     confirm "Deseja compilar e aplicar agora?" || { info "Operação cancelada."; return 0; }
   fi
 
+  # Rede de segurança: guarda o repositório antes de mexer no sistema.
+  local auto_backup
+  if auto_backup="$(create_snapshot antes-de-apply)"; then
+    info "Backup automático: ${auto_backup#"$REPO_DIR/"}"
+    prune_snapshots "$BACKUP_KEEP_DEFAULT"
+  else
+    warn "Não consegui criar o backup automático; seguindo em frente."
+  fi
+
   mkdir -p "$LOG_DIR"
   local log
   log="$LOG_DIR/apply-$(date +%Y%m%d-%H%M%S).log"
@@ -1536,7 +1552,7 @@ cmd_diff() {
 }
 
 # ---------------------------------------------------------------------------
-# Editar e restaurar
+# Editar, backup e restaurar
 # ---------------------------------------------------------------------------
 cmd_edit() {
   local target="${1:-settings}"
@@ -1590,23 +1606,271 @@ cmd_edit() {
   info "Aplique com: ./scripts/nx apply"
 }
 
+# ---------------------------------------------------------------------------
+# Snapshots do repositório (backup/restauração)
+# ---------------------------------------------------------------------------
+snapshot_excludes() {
+  printf '%s\n' \
+    './.git' \
+    './.direnv' \
+    './.nx-backups' \
+    './.nx-logs' \
+    './.snapshots' \
+    './result' \
+    './result-*' \
+    './secrets' \
+    './docs/OPTIONS.md' \
+    './pkgs/fonts'
+}
+
+snapshot_stamps() { # do mais recente para o mais antigo
+  [ -d "$BACKUP_SNAPSHOT_DIR" ] || return 0
+  find "$BACKUP_SNAPSHOT_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -r
+}
+
+latest_snapshot_stamp() {
+  snapshot_stamps | head -n 1
+}
+
+snapshot_path() {
+  printf '%s/%s' "$BACKUP_SNAPSHOT_DIR" "$1"
+}
+
+manifest_value() { # <dir> <chave>
+  local file="$1/manifest.txt"
+  [ -f "$file" ] || return 0
+  awk -F= -v k="$2" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$file"
+}
+
+create_snapshot() { # <motivo> -> imprime o caminho do snapshot criado
+  local reason="${1:-manual}"
+  local host stamp dir archive
+  host="$(detect_hostname)"
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  dir="$(snapshot_path "$stamp")"
+  while [ -e "$dir" ]; do
+    sleep 1
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    dir="$(snapshot_path "$stamp")"
+  done
+
+  mkdir -p "$dir"
+  archive="$dir/config.tar.gz"
+
+  local -a tar_args=()
+  local pattern
+  while IFS= read -r pattern; do
+    tar_args+=(--exclude="$pattern")
+  done < <(snapshot_excludes)
+
+  if ! tar -czf "$archive" "${tar_args[@]}" -C "$REPO_DIR" . 2>/dev/null; then
+    rm -rf "$dir"
+    return 1
+  fi
+
+  local head="-" dirty="0"
+  if command -v git >/dev/null 2>&1 && git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    head="$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo '-')"
+    dirty="$(git -C "$REPO_DIR" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+  fi
+
+  {
+    printf 'host=%s\n' "${host:-desconhecido}"
+    printf 'created=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
+    printf 'reason=%s\n' "$reason"
+    printf 'git_head=%s\n' "$head"
+    printf 'dirty_files=%s\n' "$dirty"
+    printf 'archive=config.tar.gz\n'
+  } >"$dir/manifest.txt"
+
+  printf '%s\n' "$dir"
+}
+
+prune_snapshots() { # <quantos manter>
+  local keep="${1:-$BACKUP_KEEP_DEFAULT}"
+  [ -d "$BACKUP_SNAPSHOT_DIR" ] || return 0
+  local index=0 stamp
+  while IFS= read -r stamp; do
+    [ -n "$stamp" ] || continue
+    index=$((index + 1))
+    [ "$index" -le "$keep" ] && continue
+    rm -rf "$(snapshot_path "$stamp")"
+  done < <(snapshot_stamps)
+}
+
+cmd_backup() {
+  local list=false
+  local keep="$BACKUP_KEEP_DEFAULT"
+  local arg
+  while [ "$#" -gt 0 ]; do
+    arg="$1"
+    case "$arg" in
+      -l|--list) list=true ;;
+      --keep) shift; keep="${1:-}" ;;
+      --keep=*) keep="${arg#*=}" ;;
+      -h|--help)
+        title "💾 Backup"
+        echo "  ./scripts/nx backup             Cria um snapshot do repositório"
+        echo "  ./scripts/nx backup --list      Lista os snapshots"
+        echo "  ./scripts/nx backup --keep N    Mantém só os N mais recentes (padrão: $BACKUP_KEEP_DEFAULT)"
+        return 0
+        ;;
+      *)
+        err "Opção desconhecida: $arg"
+        info "Use: ./scripts/nx backup [--list] [--keep N]"
+        return 1
+        ;;
+    esac
+    shift
+  done
+
+  if ! [[ "$keep" =~ ^[0-9]+$ ]] || [ "$keep" -lt 1 ]; then
+    err "O valor de --keep deve ser um número maior que zero."
+    return 1
+  fi
+
+  if [ "$list" = true ]; then
+    local stamps
+    stamps="$(snapshot_stamps)"
+    if [ -z "$stamps" ]; then
+      info "Nenhum snapshot ainda. Rode: ./scripts/nx backup"
+      return 0
+    fi
+    title "💾 Snapshots"
+    local stamp dir
+    while IFS= read -r stamp; do
+      [ -n "$stamp" ] || continue
+      dir="$(snapshot_path "$stamp")"
+      printf '  %s  %-10s %-18s %s\n' \
+        "$stamp" \
+        "$(manifest_value "$dir" host)" \
+        "$(manifest_value "$dir" reason)" \
+        "$(du -sh "$dir" 2>/dev/null | cut -f1)"
+    done <<<"$stamps"
+    echo
+    info "Restaure com: ./scripts/nx restore [snapshot]"
+    return 0
+  fi
+
+  title "💾 Criando backup"
+  local dir
+  if ! dir="$(create_snapshot manual)"; then
+    err "Não consegui criar o snapshot."
+    return 1
+  fi
+  prune_snapshots "$keep"
+  ok "Snapshot criado: ${dir#"$REPO_DIR/"} ($(du -sh "$dir" 2>/dev/null | cut -f1))"
+  info "Restaure com: ./scripts/nx restore"
+}
+
 cmd_restore() {
+  local stamp=""
+  local assume_yes=false
+  local list=false
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -y|--yes) assume_yes=true ;;
+      -l|--list) list=true ;;
+      -h|--help)
+        title "♻️  Restaurar backup"
+        echo "  ./scripts/nx restore              Restaura o snapshot mais recente"
+        echo "  ./scripts/nx restore <snapshot>   Restaura um snapshot específico"
+        echo "  ./scripts/nx restore --list       Lista os snapshots"
+        echo "  ./scripts/nx restore --yes        Não pede confirmação"
+        return 0
+        ;;
+      -*) err "Opção desconhecida: $arg"; return 1 ;;
+      *) stamp="$arg" ;;
+    esac
+  done
+
+  if [ "$list" = true ]; then
+    cmd_backup --list
+    return $?
+  fi
+
+  if [ -z "$stamp" ]; then
+    stamp="$(latest_snapshot_stamp)"
+  fi
+
+  # Sem snapshots: mantém o comportamento antigo (último arquivo editado).
+  if [ -z "$stamp" ]; then
+    restore_last_file_backup
+    return $?
+  fi
+
+  local dir
+  dir="$(snapshot_path "$stamp")"
+  if [ ! -d "$dir" ]; then
+    err "Snapshot não encontrado: $stamp"
+    info "Veja os disponíveis com: ./scripts/nx restore --list"
+    return 1
+  fi
+  if [ ! -f "$dir/config.tar.gz" ]; then
+    err "O snapshot $stamp não tem o arquivo config.tar.gz."
+    return 1
+  fi
+  if ! tar -tzf "$dir/config.tar.gz" >/dev/null 2>&1; then
+    err "O snapshot $stamp está corrompido."
+    return 1
+  fi
+
+  title "♻️  Restaurar snapshot"
+  printf 'Snapshot:   %s\n' "$stamp"
+  printf 'Computador: %s\n' "$(manifest_value "$dir" host)"
+  printf 'Criado em:  %s\n' "$(manifest_value "$dir" created)"
+  printf 'Motivo:     %s\n' "$(manifest_value "$dir" reason)"
+  printf 'Commit:     %s (%s arquivo(s) alterado(s))\n' \
+    "$(manifest_value "$dir" git_head)" "$(manifest_value "$dir" dirty_files)"
+  echo
+  warn "Os arquivos do repositório serão substituídos pelos do snapshot."
+  info "Arquivos criados depois não são apagados, só sobrescritos."
+
+  if [ "$assume_yes" = false ]; then
+    confirm "Restaurar agora?" || { info "Operação cancelada."; return 0; }
+  fi
+
+  # Segurança: guarda o estado atual antes de sobrescrever.
+  local safety
+  safety="$(create_snapshot antes-de-restaurar)" || safety=""
+  if [ -n "$safety" ]; then
+    info "Estado atual salvo em: ${safety#"$REPO_DIR/"}"
+  fi
+
+  if ! tar -xzf "$dir/config.tar.gz" -C "$REPO_DIR"; then
+    err "Não consegui extrair o snapshot."
+    return 1
+  fi
+  ok "Snapshot restaurado."
+
+  local settings
+  settings="$(settings_file)"
+  if [ -f "$settings" ] && ! validate_nix_file "$settings"; then
+    err "O settings.nix restaurado tem sintaxe inválida."
+    return 1
+  fi
+  info "Confira o que mudou com: ./scripts/nx diff"
+  info "Depois aplique com: ./scripts/nx apply"
+}
+
+# Restauração antiga: último settings.nix/apps.nix salvo por 'nx edit'.
+restore_last_file_backup() {
   local host
   host="$(detect_hostname)"
   local backup_dir="$BACKUP_DIR/${host:-desconhecido}"
 
   if [ ! -d "$backup_dir" ]; then
     err "Nenhum backup encontrado para este computador ($host)."
-    info "Os backups são criados por './scripts/nx edit' e pelas alterações de aparência/programas."
+    info "Crie um snapshot com: ./scripts/nx backup"
     return 1
   fi
 
-  local backup="${1:-}"
-  if [ -z "$backup" ]; then
-    backup="$(find "$backup_dir" -maxdepth 1 -type f \( -name '*-settings.nix' -o -name '*-apps.nix' \) -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n 1 | cut -d' ' -f2- || true)"
-  fi
+  local backup
+  backup="$(find "$backup_dir" -maxdepth 1 -type f \( -name '*-settings.nix' -o -name '*-apps.nix' \) -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n 1 | cut -d' ' -f2- || true)"
   if [ -z "$backup" ] || [ ! -f "$backup" ]; then
     err "Nenhum backup encontrado."
+    info "Crie um snapshot com: ./scripts/nx backup"
     return 1
   fi
 
@@ -1792,12 +2056,21 @@ Programas:
   apps channel <nome> <canal> Muda o canal do Nixpkgs de um programa
   apps remove <nome>         Remove um programa
 
+Instalação e recuperação:
+  iso [nome]                 Lista ou gera uma imagem ISO
+  install [host]             Mostra o roteiro de instalação/reinstalação
+  rescue                     Mostra o roteiro de recuperação
+
+Backup e restauração:
+  backup [--list] [--keep N] Cria um snapshot do repositório
+  restore [snapshot]         Restaura um snapshot (padrão: o mais recente)
+  restore --list             Lista os snapshots disponíveis
+
 Manutenção:
   audit [--skip-iso]         Avalia todas as máquinas do flake
   check                      Valida o repositório com limite de recursos
   update                     Atualiza o flake.lock
   new-host <nome>            Cria uma nova máquina
-  restore                    Restaura o último backup
   docs                       Mostra os caminhos da documentação
   themes                     Lista as paletas disponíveis
   search <pacote>            Busca pacotes no Nixpkgs
@@ -1869,6 +2142,11 @@ cmd_menu() {
     echo "12) Documentação"
     echo "13) Primeiros passos"
     echo "14) Auditar todas as máquinas"
+    echo "15) Gerar imagem ISO"
+    echo "16) Guia de instalação"
+    echo "17) Guia de recuperação"
+    echo "18) Fazer backup do repositório"
+    echo "19) Restaurar backup"
     echo "0) Sair"
     echo
     local choice=""
@@ -1888,6 +2166,11 @@ cmd_menu() {
       12) cmd_docs || true; pause ;;
       13) cmd_start || true; pause ;;
       14) cmd_audit || true; pause ;;
+      15) cmd_iso || true; pause ;;
+      16) cmd_install || true; pause ;;
+      17) cmd_rescue || true; pause ;;
+      18) cmd_backup || true; pause ;;
+      19) cmd_restore || true; pause ;;
       0) return 0 ;;
       *) warn "Opção inválida."; pause ;;
     esac
@@ -1903,13 +2186,25 @@ cmd_check() {
   if [ "${NX_LOW_MEMORY:-0}" = "1" ] || [ "${NX_LOW_MEMORY:-false}" = "true" ]; then
     info "Modo econômico ativo (40% de CPU, 40% de RAM e até 60% de swap)."
   fi
+
+  local status=0
   if command -v nix-capped >/dev/null 2>&1; then
-    nix-capped nix flake check --no-build "$@"
+    nix-capped nix flake check --no-build "$@" || status=$?
   elif [ -x "$REPO_DIR/scripts/nix-capped" ]; then
-    "$REPO_DIR/scripts/nix-capped" nix flake check --no-build "$@"
+    "$REPO_DIR/scripts/nix-capped" nix flake check --no-build "$@" || status=$?
   else
-    nix flake check --no-build "$@"
+    nix flake check --no-build "$@" || status=$?
   fi
+
+  if [ "$status" -eq 137 ] || [ "$status" -eq 143 ]; then
+    err "A verificação foi interrompida por falta de memória (limite do nix-capped)."
+    info "Feche programas pesados e tente de novo. Se continuar, aumente o limite:"
+    printf '  RAM_PERCENT=70 ./scripts/nx check\n'
+    info "Ou rode sem limite de recursos:"
+    printf '  CI=true ./scripts/nx check\n'
+  fi
+
+  return "$status"
 }
 
 cmd_audit() {
@@ -1940,6 +2235,194 @@ cmd_search() {
 }
 
 # ---------------------------------------------------------------------------
+# Instalação e recuperação
+# ---------------------------------------------------------------------------
+iso_config_names() {
+  # ISOs genéricas declaradas em hosts.nix: isos = [ "xfce4" ... null ];
+  awk '
+    /^[[:space:]]*isos[[:space:]]*=[[:space:]]*\[/ { in_isos = 1; next }
+    in_isos && /^[[:space:]]*\];/ { in_isos = 0; next }
+    in_isos {
+      line = $0
+      sub(/#.*/, "", line)
+      gsub(/[",]/, "", line)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+      if (line == "null") print "iso-console"
+      else if (line != "") print "iso-" line
+    }
+  ' "$HOSTS_FILE"
+
+  # ISOs dedicadas registradas em nixos = { ... } (ex.: iso-rocinante).
+  awk '
+    /^[[:space:]]*nixos[[:space:]]*=[[:space:]]*\{/ { in_nixos = 1; next }
+    in_nixos && /^  \};/ { in_nixos = 0 }
+    in_nixos && /^[[:space:]]*iso-[A-Za-z0-9_-]+[[:space:]]*=/ {
+      line = $0
+      sub(/[[:space:]]*=.*/, "", line)
+      gsub(/^[[:space:]]+/, "", line)
+      print line
+    }
+  ' "$HOSTS_FILE"
+}
+
+cmd_iso() {
+  local target="${1:-}"
+  local -a names=()
+  mapfile -t names < <(iso_config_names | sort -u)
+
+  if [ "${#names[@]}" -eq 0 ]; then
+    err "Não encontrei nenhuma ISO declarada em hosts.nix."
+    return 1
+  fi
+
+  case "$target" in
+    ""|list|lista|ls)
+      title "💿 Imagens ISO disponíveis"
+      local name
+      for name in "${names[@]}"; do
+        printf '  • %s\n' "$name"
+      done
+      echo
+      info "Gerar uma ISO: ./scripts/nx iso <nome>"
+      info "Exemplo:       ./scripts/nx iso xfce4"
+      info "A imagem final fica em ./result/iso/."
+      return 0
+      ;;
+  esac
+
+  local config="$target"
+  [[ "$config" == iso-* ]] || config="iso-$target"
+  if ! printf '%s\n' "${names[@]}" | grep -qx "$config"; then
+    err "ISO '$target' não encontrada."
+    info "Disponíveis: ${names[*]}"
+    return 1
+  fi
+
+  cd "$REPO_DIR"
+  title "💿 Construindo $config"
+  info "Isso pode demorar e ocupar vários GB."
+
+  local -a build_cmd=(
+    nix build ".#nixosConfigurations.$config.config.system.build.isoImage"
+  )
+  local nix_capped
+  nix_capped="$(find_nix_capped || true)"
+  local -a runner=()
+  if [ -n "$nix_capped" ]; then
+    runner=("$nix_capped")
+  else
+    warn "nix-capped não encontrado; a construção vai rodar sem limite de recursos."
+  fi
+  runner+=("${build_cmd[@]}")
+
+  printf 'Comando: %s\n\n' "${runner[*]}"
+  if "${runner[@]}"; then
+    ok "ISO gerada."
+    if [ -d "$REPO_DIR/result/iso" ]; then
+      info "Arquivos em result/iso/:"
+      find "$REPO_DIR/result/iso" -maxdepth 1 -type f -printf '  • %f\n' 2>/dev/null || true
+    fi
+    info "Para gravar em pendrive e recuperar: ./scripts/nx rescue"
+  else
+    err "A construção da ISO falhou."
+    return 1
+  fi
+}
+
+cmd_install() {
+  local target="${1:-}"
+  [ -z "$target" ] && target="$(detect_hostname)"
+
+  title "🧰 Instalação e reinstalação"
+  if [ -z "$target" ]; then
+    err "Informe o host: ./scripts/nx install <host>"
+    return 1
+  fi
+
+  if [[ "$target" == iso-* ]]; then
+    warn "'$target' é uma imagem ISO, não uma máquina."
+    info "Gere a imagem com: ./scripts/nx iso ${target#iso-}"
+    return 1
+  fi
+
+  cd "$REPO_DIR"
+  printf 'Host: %s\n\n' "$target"
+
+  if host_registered "$target"; then
+    ok "Host registrado em hosts.nix."
+  else
+    warn "Host '$target' não está registrado em hosts.nix."
+    info "Crie a configuração: ./scripts/nx new-host $target"
+  fi
+
+  if [ -d "$REPO_DIR/nixos/hosts/$target" ]; then
+    ok "Pasta do host encontrada: nixos/hosts/$target"
+  else
+    warn "Pasta nixos/hosts/$target não encontrada."
+  fi
+
+  echo
+  title "1. Máquina nova (do zero)"
+  info "a) Escolha ou gere uma ISO: ./scripts/nx iso"
+  info "b) Grave a ISO em um pendrive (veja ./scripts/nx rescue)"
+  info "c) Dê boot no pendrive e conecte a rede"
+  info "d) Particione o disco (o host pode usar disko)"
+  info "e) Instale remotamente:"
+  printf '     nixos-anywhere --flake .#%s root@IP-DA-MAQUINA\n' "$target"
+  info "   ou, de dentro do live local:"
+  printf '     nixos-install --flake .#%s\n' "$target"
+  echo
+
+  title "2. Máquina que já roda NixOS"
+  printf '  sudo nixos-rebuild switch --flake .#%s\n' "$target"
+  printf '  sudo nixos-rebuild test --flake .#%s\n' "$target"
+  echo
+
+  title "3. Conferir antes de instalar"
+  printf '  ./scripts/nx audit --skip-iso\n'
+  printf '  nix build .#nixosConfigurations.%s.config.system.build.toplevel --dry-run\n' "$target"
+  echo
+
+  warn "O nx não executa sudo, nixos-anywhere nem nixos-install por você."
+  info "Documentação: docs/INSTALACAO.md"
+}
+
+cmd_rescue() {
+  title "🚑 Recuperação"
+  if is_nixos; then
+    ok "Este sistema é NixOS."
+  else
+    info "Este sistema não é NixOS; os passos de rollback do NixOS não se aplicam aqui."
+  fi
+  echo
+
+  title "1. Voltar uma geração (NixOS)"
+  info "No menu do GRUB, escolha uma geração anterior."
+  info "Ou, com o sistema no ar:"
+  printf '  sudo nixos-rebuild --rollback switch\n'
+  printf '  sudo nixos-rebuild list-generations\n'
+  echo
+
+  title "2. Entrar no sistema quebrado (live USB)"
+  info "a) Gere uma ISO de recuperação: ./scripts/nx iso rocinante"
+  info "b) Grave no pendrive (confira o dispositivo antes!):"
+  printf '     sudo dd if=result/iso/ARQUIVO.iso of=/dev/sdX bs=4M status=progress oflag=sync\n'
+  info "c) Dê boot no pendrive, monte o sistema e entre nele:"
+  printf '     sudo mount /dev/sda2 /mnt   # ajuste a partição\n'
+  printf '     sudo mount /dev/sda1 /mnt/boot\n'
+  printf '     sudo nixos-enter --root /mnt\n'
+  echo
+
+  title "3. Reinstalar sem apagar tudo"
+  info "Se o disco ainda tem a configuração, aplique de novo:"
+  printf '  sudo nixos-rebuild switch --flake .#HOST\n'
+  info "Se precisar reinstalar, veja: ./scripts/nx install HOST"
+  echo
+
+  warn "Nenhum comando com sudo foi executado. Confira os dispositivos antes de usar dd."
+}
+
+# ---------------------------------------------------------------------------
 # Entrada principal
 # ---------------------------------------------------------------------------
 ACTION="${1:-}"
@@ -1963,6 +2446,7 @@ case "$ACTION" in
   undo|rollback|desfazer) cmd_undo ;;
   history|historico|geracoes|list-generations|listar-geracoes) cmd_history ;;
   diff|diferencas) cmd_diff "$@" ;;
+  backup|salvar|snapshot) cmd_backup "$@" ;;
   restore|restaurar) cmd_restore "$@" ;;
   theme|tema) cmd_theme "$@" ;;
   accent|cor|destaque) cmd_accent "$@" ;;
@@ -1970,6 +2454,9 @@ case "$ACTION" in
   wallpaper|papel-de-parede|fundo) cmd_wallpaper "$@" ;;
   monitor|monitores) cmd_monitor ;;
   apps|programas) cmd_apps "$@" ;;
+  iso|imagem|imagens) cmd_iso "$@" ;;
+  install|instalar|instalacao|instalação) cmd_install "$@" ;;
+  rescue|recuperar|recuperacao|recuperação) cmd_rescue ;;
   audit|auditar) cmd_audit "$@" ;;
   check|verificar) cmd_check "$@" ;;
   update|atualizar) cmd_update "$@" ;;

@@ -10,20 +10,11 @@ let
 in
 {
   config = {
-    # Permitir broadcom-sta apenas no host rocinante (hardware específico)
-    nixpkgs.config.permittedInsecurePackages = [
-      "broadcom-sta-6.30.223.271-63-7.1.9"
-      "broadcom-sta-6.30.223.271-63-7.2.9"
-      "broadcom-sta-6.30.223.271-63-7.2.11"
-      "broadcom-sta-6.30.223.271-63-7.2.15"
-    ];
-    nixpkgs.config.allowInsecurePredicate =
-      pkg:
-      lib.hasPrefix "broadcom-sta" (lib.getName pkg)
-      || lib.strings.hasInfix "broadcom-sta" (lib.getName pkg);
-
     # --- Hardware & CPU (MacBook Pro 4,1 - Penryn Core 2 Duo) ---
     hardware = {
+      # Wi-Fi Broadcom BCM4321: driver `wl` + blacklist dos drivers abertos.
+      wifi.broadcomSta.enable = true;
+
       cpu = {
         enable = true;
         cpuVendor = "intel";
@@ -95,21 +86,6 @@ in
       extraModprobeConfig = ''
         options hid_apple fnmode=1 swap_opt_cmd=0
       '';
-
-      # Blacklist dos módulos open-source que conflitam com o broadcom-sta (wl)
-      blacklistedKernelModules = [
-        "b43"
-        "b43legacy"
-        "bcma"
-        "brcmsmac"
-        "brcmfmac"
-        "ssb"
-      ];
-
-      # Driver Broadcom STA para chip BCM43xx
-      extraModulePackages = [
-        config.boot.kernelPackages.broadcom_sta
-      ];
 
       # Parâmetros de kernel para estabilidade térmica, GPU Nouveau e economia de energia
       kernelParams = [

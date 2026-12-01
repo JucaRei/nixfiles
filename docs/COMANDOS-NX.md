@@ -117,15 +117,44 @@ Mostra as mudanças pendentes no git.
 ./scripts/nx diff --full
 ```
 
-### `nx restore [arquivo]`
+---
 
-Restaura o backup mais recente **da máquina atual** (ou um arquivo específico de `.nx-backups/<máquina>/`).
+## Backup e restauração
+
+### `nx backup [--list] [--keep N]`
+
+Cria um **snapshot** do repositório em `.nx-backups/snapshots/<data-hora>/`, com:
+
+- `config.tar.gz` — os arquivos de configuração (inclui mudanças ainda não commitadas);
+- `manifest.txt` — máquina, data, motivo, commit do git e quantos arquivos estavam alterados.
 
 ```bash
-./scripts/nx restore
+./scripts/nx backup              # cria um snapshot
+./scripts/nx backup --list       # lista os snapshots
+./scripts/nx backup --keep 5     # mantém só os 5 mais recentes
 ```
 
-Os backups ficam separados por máquina em `.nx-backups/<host>/`.
+Por padrão ficam os **10 mais recentes**. O snapshot tem ~2 MB e leva menos de 1 segundo. Ficam de fora: `.git`, `result`, `secrets/`, `.snapshots/`, `.nx-backups/` e `pkgs/fonts/` (as fontes são grandes e já estão no git).
+
+### `nx restore [snapshot] [--yes]`
+
+Restaura um snapshot (sem argumento, o mais recente). Antes de sobrescrever, ele cria outro snapshot com o estado atual.
+
+```bash
+./scripts/nx restore                  # restaura o mais recente
+./scripts/nx restore 20261201-135848  # restaura um snapshot específico
+./scripts/nx restore --list           # lista o que dá para restaurar
+./scripts/nx restore --yes            # não pergunta (scripts)
+```
+
+Depois de restaurar, confira com `./scripts/nx diff` e aplique com `./scripts/nx apply`.
+
+> [!note] Backups antigos por arquivo
+> Se ainda não existir nenhum snapshot, `nx restore` cai no comportamento antigo: restaura o último `settings.nix`/`apps.nix` salvo por `nx edit`, `nx tema`, `nx apps` etc.
+
+### Backup automático
+
+`nx apply` cria um snapshot `antes-de-apply` automaticamente antes de compilar. Assim, se o switch falhar ou você não gostar do resultado, dá para voltar com `nx restore` **e** com `nx undo` (gerações do Home Manager/NixOS).
 
 ---
 
@@ -246,11 +275,44 @@ Remove um programa do `apps.nix`.
 
 ---
 
+## Instalação e recuperação
+
+### `nx iso [nome]`
+
+Lista as imagens ISO declaradas ou gera uma delas.
+
+```bash
+./scripts/nx iso            # lista
+./scripts/nx iso xfce4      # gera iso-xfce4
+./scripts/nx iso rocinante  # gera iso-rocinante
+```
+
+A imagem final fica em `./result/iso/`. A construção roda via `nix-capped` quando disponível.
+
+### `nx install [host]`
+
+Mostra o roteiro de instalação ou reinstalação de um host, incluindo `nixos-anywhere`, `nixos-install` e o `nixos-rebuild switch`. Não executa nada com `sudo`.
+
+```bash
+./scripts/nx install rocinante
+./scripts/nx install            # usa o hostname atual
+```
+
+### `nx rescue`
+
+Mostra o roteiro de recuperação: rollback pelo GRUB, `nixos-rebuild --rollback switch`, gravação da ISO em pendrive e entrada no sistema com `nixos-enter`. Também não executa nada com `sudo`.
+
+```bash
+./scripts/nx rescue
+```
+
+---
+
 ## Manutenção
 
 ### `nx audit [--skip-iso]`
 
-Avalia todas as `homeConfigurations` e `nixosConfigurations` do flake, sem construir nada. Mostra o tempo de cada host e aponta erros de avaliação.
+Avalia todas as `homeConfigurations` e `nixosConfigurations` do flake, sem construir nada. Mostra o tempo de cada host e aponta erros de avaliação. As ISOs são avaliadas pelo `isoImage.drvPath`.
 
 ```bash
 ./scripts/nx audit
@@ -263,8 +325,12 @@ Roda `nix flake check --no-build` com limite de 50% de CPU, 50% de RAM e até 60
 
 ```bash
 ./scripts/nx check
-NX_LOW_MEMORY=1 ./scripts/nx check
+NX_LOW_MEMORY=1 ./scripts/nx check   # modo econômico (40%)
+RAM_PERCENT=70 ./scripts/nx check    # se a verificação for morta por falta de RAM
+CI=true ./scripts/nx check           # sem limite de recursos
 ```
+
+Se o `nix-capped` matar a verificação por falta de memória, o `nx` avisa e mostra essas alternativas.
 
 ### `nx update`
 
@@ -346,6 +412,8 @@ NX_LOW_MEMORY=1 ./scripts/nx check
 | `new-host` | `hosts.nix` e a nova pasta em `templates/host/` |
 | `edit` | O arquivo escolhido (com backup antes) |
 | `apply`, `undo`, `history` | Nada no repositório; atuam no sistema/usuário |
+| `iso` | Nada no repositório; gera a imagem em `result/iso/` |
+| `install`, `rescue` | Nada; apenas mostram os comandos |
 | `restore` | Restaura um arquivo a partir de `.nx-backups/` |
 
 Backups e logs são ignorados pelo git (`.nx-backups/`, `.nx-logs/`).

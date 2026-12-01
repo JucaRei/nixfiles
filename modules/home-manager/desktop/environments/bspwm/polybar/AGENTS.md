@@ -16,7 +16,8 @@ As declarações de opções residem em `polybar/options.nix`, e a definição d
   - `"shapes"`: blocos angulares de pixel/malha (`` e ``) estilo debian-bspwm-e300.
 - **Bateria e Adaptador**: Opções declarativas `desktop.bspwm.polybar.battery` e `desktop.bspwm.polybar.adapter` (ex.: `BAT1` e `ACAD` no host `nitro`).
 - **Áudio e Volume Boost (150%)**: Módulo customizado com `pactl subscribe` e suporte a boost de volume até 150% via `pamixer`. Cores de destaque (`colors.peach`) acima de 100%.
-- **Bluetooth Dinâmico**: Script `bluetoothScript` que identifica tipos de dispositivos pareados (fones, teclado, mouse).
+- **Bluetooth Dinâmico**: Script `bluetoothScript` que identifica tipos de dispositivos pareados (fones, teclado, mouse). Consulta o BlueZ por D-Bus (`busctl`) em vez de `bluetoothctl` (~0,19 s contra ~3,2 s por execução).
+- **`runtimeInputs` = PATH real do script**: `writeShellApplication` monta o `PATH` só com os pacotes listados em `runtimeInputs` (mais o `$PATH` herdado). No BSPWM o `$PATH` da sessão é só de `/nix/store` e **não** inclui `/usr/bin`, então ferramentas do sistema precisam estar na lista. Ex.: `busctl` vem de `pkgs.systemd`; sem isso o script cai no ramo de "Bluetooth desligado".
 - **Stalonetray Integrado**: Ativado via `desktop.bspwm.polybar.tray.enable`, exclusivo na barra secundária (ou primária se single-monitor). `ignore_classes` filtra apps que já possuem módulos nativos (Wi-Fi, Bluetooth, Fcitx5, Solaar).
 
 ## Encapsulamento e Customização de Cores (`desktop.bspwm.polybar.encapsulation`)

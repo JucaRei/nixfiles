@@ -231,6 +231,17 @@ Isso volta para a geração anterior do sistema/usuário. Para listar as geraç�
 ./scripts/nx history
 ```
 
+### Backup do repositório
+
+`nx undo` volta o sistema, mas **não** os arquivos do repositório. Para isso existe o snapshot:
+
+```bash
+./scripts/nx backup    # salva o estado atual em .nx-backups/
+./scripts/nx restore   # volta o snapshot mais recente
+```
+
+O `nx apply` já cria um snapshot automático antes de compilar. Veja todos com `./scripts/nx backup --list`.
+
 ---
 
 ## 10. Criar uma máquina nova
@@ -273,6 +284,26 @@ Esse comando roda `nix flake check --no-build` com limite de recursos. Em máqui
 ```bash
 NX_LOW_MEMORY=1 ./scripts/nx check
 ```
+
+Se a verificação for interrompida por falta de memória, aumente o limite ou rode sem ele:
+
+```bash
+RAM_PERCENT=70 ./scripts/nx check
+CI=true ./scripts/nx check
+```
+
+---
+
+## 13. Gerar uma ISO ou recuperar o sistema
+
+```bash
+./scripts/nx iso            # lista as imagens ISO disponíveis
+./scripts/nx iso xfce4      # gera a iso-xfce4 em ./result/iso/
+./scripts/nx install HOST   # roteiro de instalação/reinstalação
+./scripts/nx rescue         # roteiro de recuperação
+```
+
+O `nx` mostra os comandos, mas não executa `sudo`, `dd`, `nixos-anywhere` nem `nixos-install`.
 
 ---
 

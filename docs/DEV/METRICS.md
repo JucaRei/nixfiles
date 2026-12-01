@@ -144,7 +144,7 @@ Este documento acompanha a evolução das métricas de enxugamento e qualidade d
 - **Qualidade mantida**: 0 avisos em `statix check .` e `deadnix .`.
 
 ### Fase 1 — Remover o que é morto
-- **Stubs `"{ }"` (3*)**: os stubs de hosts legados em `nixos/hosts/` (`soyoz`, `virtual`, `zion`, `nixtro`) foram preservados a pedido do usuário para testes e simulações em VM/máquina real. Os stubs de módulos mortos (`gnome`, `sublime`, `zitext`) foram removidos.
+- **Stubs `"{ }"` (3*)**: os stubs de hosts legados em `nixos/hosts/` (`soyoz`, `virtual`, `zion`, `nixtro`) foram preservados a pedido do usuário para testes e simulações em VM/máquina real. Os stubs de módulos mortos (`gnome`, `sublime`, `zitext`) foram removidos. (O diretório `nixos/hosts/disabled/` foi removido na Fase 3.)
 - **Deadnix / Statix**: Zerados (0 avisos em ambos linters).
 - **Opções não lidas**: 9 opções declaradas sem consumo e o módulo órfão `catppuccin-delta-fix.nix` foram removidos.
 

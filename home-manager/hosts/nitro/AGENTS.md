@@ -17,6 +17,27 @@ Configuração Home Manager standalone para o Acer Nitro 5 rodando Debian.
 - **BSPWM Multi-Monitor**: Workspaces ímpares (1, 3, 5, 7, 9) na tela primária, pares (2, 4, 6, 8, 0) na secundária.
 - **Bluetooth e Diálogos**: Auto-trust no startup do BSPWM para dispositivos pareados, `org/blueman/general.notification-daemon = true` para enviar avisos de conexão/desconexão ao Dunst (evitando janelas GTK presas na tela) com fallback automático caso sejam necessárias ações interativas.
 
+## Estabilidade (Wi-Fi e memória)
+
+Diagnóstico de 2026-12-01 (logs do próprio host):
+
+- O firmware do **Intel Wireless-AC 9560** quebrou com `Microcode SW error detected` + `FW error in SYNC CMD STATISTICS_CMD` logo após uma rajada de falhas de alocação de memória (`kswapd0: page allocation failure`, `Write-error on swap-device` no zram e `iwlwifi: Failed to alloc_pages`). A conexão ficou morta até um reset automático (~18 min).
+- O `zswap` estava ativo junto com o `zram`, comprimindo as mesmas páginas duas vezes.
+- O script `polybar-bluetooth` levava ~3,2 s por execução (cada `bluetoothctl` espera ~1 s por "Waiting to connect to bluetoothd...") e rodava a cada 3 s — quase um núcleo inteiro queimado o tempo todo.
+
+Correções em vigor:
+
+- `scripts/nitro-tune.sh` aplica os ajustes de sistema no Debian (precisa de `sudo`):
+  - `options iwlmvm power_scheme=1` e `options iwlwifi power_save=0`;
+  - `WIFI_PWR_ON_AC=0` / `WIFI_PWR_ON_BAT=0` no TLP e `wifi.powersave 2` no NetworkManager;
+  - `zswap.enabled=0` no GRUB (o `zram` já comprime);
+  - `vm.min_free_kbytes=262144` e `earlyoom` com `-m 7 -s 5`.
+- `sudo ./scripts/nitro-tune.sh --refresh` regenera initramfs + GRUB sem mexer nos arquivos. O host usa **dracut** (Debian 13), não `update-initramfs`; `update-grub`/`grub-mkconfig` ficam em `/usr/sbin`, fora do `PATH` padrão. O script detecta as três variantes (`update-initramfs`, `dracut --force --regenerate-all`, `mkinitcpio -P`) e já adiciona `/usr/sbin` ao `PATH`.
+- `polybar-bluetooth` agora consulta o BlueZ por D-Bus (`busctl`): ~0,19 s por execução, sem processos `bluetoothctl` a cada 3 s.
+
+> [!warning] `nvidia-drm.modeset=1`
+> A linha de comando do kernel atual tem `nvidia-drm.modeset=1 nvidia-drm.fbdev=1`, embora a decisão registrada acima diga para nunca ativar. Se o GLX da Intel quebrar ou houver travamento ao alternar VT/suspender, esses parâmetros são os primeiros suspeitos.
+
 ## Como prosseguir
 
 - Alterações em atalhos e layout do BSPWM devem ser feitas nos módulos de `desktop/environments/bspwm/`.

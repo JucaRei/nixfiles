@@ -1,20 +1,49 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2001,SC2005,SC2012,SC2034,SC2059,SC2076,SC2126,SC2154,SC2155,SC2183,SC2207,SC1091,SC2221,SC2222
+# shellcheck disable=SC2059
+# polybar-bluetooth.sh — status do Bluetooth para a Polybar.
+#
+# Fala direto com o BlueZ via D-Bus (busctl). O `bluetoothctl` levava ~1 s por
+# processo ("Waiting to connect to bluetoothd...") e este script era chamado a
+# cada 3 s, queimando quase um núcleo inteiro de CPU o tempo todo. Com `busctl`
+# cada consulta custa poucos milissegundos.
 
-if ! command -v bluetoothctl >/dev/null 2>&1; then
+if ! command -v busctl >/dev/null 2>&1; then
   echo "%{F${COLOR_SURFACE2:-}}󰂲%{F-}"
   exit 0
 fi
 
-bt_cmd() {
-  printf "%s\nquit\n" "$*" | bluetoothctl 2>/dev/null | tr -d '\r' | sed -E 's/\x1B\[[0-9;]*[a-zA-Z]//g'
+BLUEZ="org.bluez"
+
+prop() { # path interface property
+  busctl --system get-property "$BLUEZ" "$1" "$2" "$3" 2>/dev/null
+}
+
+prop_str() { # path interface property -> valor sem aspas
+  prop "$1" "$2" "$3" | sed -e 's/^[a-z] //' -e 's/^"//' -e 's/"$//'
+}
+
+prop_bool() { # path interface property -> true/false
+  prop "$1" "$2" "$3" | awk '{print $2}'
+}
+
+adapter_path() {
+  busctl --system tree "$BLUEZ" 2>/dev/null | grep -oE '/org/bluez/hci[0-9]+' | head -n1
+}
+
+device_paths() { # caminhos /org/bluez/hciN/dev_XX_...
+  busctl --system tree "$BLUEZ" 2>/dev/null \
+    | grep -oE "/org/bluez/hci[0-9]+/dev_([0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2}" \
+    | sort -u
+}
+
+mac_from_path() {
+  printf '%s' "$1" | sed -E 's#.*/dev_##; s/_/:/g' | tr '[:lower:]' '[:upper:]'
 }
 
 get_device_icon() {
   local icon_class="${1:-}"
-  local class_hex="${2:-}"
-  local uuids="${3:-}"
-  local dev_name="${4:-}"
+  local uuids="${2:-}"
+  local dev_name="${3:-}"
   local dev_name_lower="${dev_name,,}"
 
   # 1. Pelo atributo Icon do BlueZ
@@ -30,15 +59,14 @@ get_device_icon() {
     *wearable*|*watch*) echo "󰟾"; return ;;
   esac
 
-  # 2. Pelo Device Class Hexadecimal (CoD)
-  case "$class_hex" in
-    *0x*540*|*0x*2540*) echo "󰌌"; return ;; # Teclado
-    *0x*580*|*0x*2580*) echo "󰍽"; return ;; # Mouse
-    *0x*504*|*0x*508*)  echo "󰊴"; return ;; # Gamepad / Controle
-    *0x*404*|*0x*408*)  echo "󰋋"; return ;; # Headset / Handsfree
-    *0x*418*)           echo "󰥰"; return ;; # Headphones / Fone
-    *0x*414*|*0x*420*)  echo "󰓃"; return ;; # Caixa de som / Áudio veicular
-  esac
+  # 2. Pelas UUIDs anunciadas (perfis Bluetooth clássicos)
+  if echo "$uuids" | grep -qiE '00001108|0000111e'; then
+    echo "󰋋"; return
+  elif echo "$uuids" | grep -qi '0000110b'; then
+    echo "󰥰"; return
+  elif echo "$uuids" | grep -qi '00001812'; then
+    echo "󰍽"; return
+  fi
 
   # 3. Pelo Nome do dispositivo (marcas e modelos populares)
   case "$dev_name_lower" in
@@ -48,11 +76,11 @@ get_device_icon() {
       echo "󰌌"; return ;;
     *headset*|*evolve*|*void*|*arctis*|*cloud*|*kraken*|*hs70*|*hs80*)
       echo "󰋋"; return ;;
-    *headphone*|*fone*|*buds*|*airpod*|*freebud*|*soundcore*|*space*travel*|*moondrop*|*wh-*|*wf-*|*tune*|*live*|*earphone*|*earbuds*)
+    *headphone*|*fone*|*buds*|*airpod*|*freebud*|*soundcore*|*space*travel*|*moondrop*|*wh-*|*wf-*|*tune*|*live*|*earphone*)
       echo "󰥰"; return ;;
     *speaker*|*caixa*|*soundbar*|*jbl*|*echo*|*boombox*|*flip*|*charge*|*xtreme*|*wonderboom*)
       echo "󰓃"; return ;;
-    *gamepad*|*controller*|*xbox*|*dualshock*|*dualsense*|*joy-con*|*8bitdo*|*pro\ controller*)
+    *gamepad*|*controller*|*xbox*|*dualshock*|*dualsense*|*joy-con*|*8bitdo*)
       echo "󰊴"; return ;;
     *watch*|*miband*|*band*|*fitbit*|*garmin*)
       echo "󰟾"; return ;;
@@ -61,15 +89,6 @@ get_device_icon() {
     *macbook*|*laptop*|*notebook*|*thinkpad*)
       echo "󰌢"; return ;;
   esac
-
-  # 4. Pelas UUIDs anunciadas
-  if echo "$uuids" | grep -qi "Headset\|Handsfree"; then
-    echo "󰋋"; return
-  elif echo "$uuids" | grep -qi "Audio Sink"; then
-    echo "󰥰"; return
-  elif echo "$uuids" | grep -qi "Human Interface Device"; then
-    echo "󰍽"; return
-  fi
 
   echo "󰂱"
 }
@@ -92,122 +111,100 @@ format_batt() {
   echo "%{F$b_color}$b_icon $b%%{F-}"
 }
 
-power=$(bt_cmd "show" | grep -i "Powered:" | head -n1 | awk '{print $2}')
-if [ "$power" = "yes" ]; then
-  seen_macs=()
-  conn_macs=()
-  conn_names=()
-  conn_icons=()
-  conn_batts=()
-
-  # Verifica se há escaneamento ativo no momento
-  is_scanning=0
-  if pgrep -f "bluetoothctl.*scan" >/dev/null 2>&1 || bt_cmd "show" | grep -i "Discovering:" | grep -q "yes"; then
-    is_scanning=1
-  fi
-
-  # Busca dispositivos conectados iterando sobre os dispositivos conhecidos pelo BlueZ
-  while IFS= read -r dev_line; do
-    [ -z "$dev_line" ] && continue
-    if [[ "$dev_line" =~ Device[[:space:]]+(([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}) ]]; then
-      pmac="${BASH_REMATCH[1]}"
-      for sm in "${seen_macs[@]}"; do
-        [ "$sm" = "$pmac" ] && continue 2
-      done
-      seen_macs+=("$pmac")
-
-      pinfo=$(bt_cmd "info $pmac")
-      if echo "$pinfo" | grep -q "Connected: yes"; then
-        pname=$(echo "$pinfo" | grep -E '^[[:space:]]*Alias:' | head -n1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
-        if [ -z "$pname" ]; then
-          pname=$(echo "$pinfo" | grep -E '^[[:space:]]*Name:' | head -n1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
-        fi
-        if [ -z "$pname" ]; then
-          pname=$(echo "$dev_line" | sed -E "s/.*${pmac}[[:space:]]*//")
-        fi
-        [ -z "$pname" ] && pname="Dispositivo"
-
-        icon_class=$(echo "$pinfo" | grep -i "Icon:" | awk '{print $2}')
-        class_hex=$(echo "$pinfo" | grep -i "Class:" | awk '{print $2}')
-        uuids=$(echo "$pinfo" | grep -i "UUID:")
-        dev_icon=$(get_device_icon "$icon_class" "$class_hex" "$uuids" "$pname")
-
-        batt_val=""
-        if [[ "$pinfo" =~ [Bb]attery.*\(+([0-9]+)\)+ ]]; then
-          batt_val="${BASH_REMATCH[1]}"
-        elif [[ "$pinfo" =~ [Bb]attery[^:]*:[[:space:]]*0x([0-9a-fA-F]+) ]]; then
-          batt_val=$(( 16#${BASH_REMATCH[1]} ))
-        elif [[ "$pinfo" =~ [Bb]attery[^:]*:[[:space:]]*([0-9]+)%? ]]; then
-          batt_val="${BASH_REMATCH[1]}"
-        fi
-
-        # Fallback para sysfs (/sys/class/power_supply) caso não venha no bluetoothctl info
-        if [ -z "$batt_val" ] && [ -d /sys/class/power_supply ]; then
-          mac_clean="${pmac//:/_}"
-          mac_clean_lower="${mac_clean,,}"
-          for pdir in /sys/class/power_supply/*"$mac_clean"* /sys/class/power_supply/*"$mac_clean_lower"*; do
-            if [ -f "$pdir/capacity" ]; then
-              batt_val=$(cat "$pdir/capacity" 2>/dev/null || true)
-              [ -n "$batt_val" ] && break
-            fi
-          done
-        fi
-
-        if [ -n "$batt_val" ]; then
-          if ! [[ "$batt_val" =~ ^[0-9]+$ ]] || [ "$batt_val" -gt 100 ]; then
-            batt_val=""
-          fi
-        fi
-
-        conn_macs+=("$pmac")
-        conn_names+=("$pname")
-        conn_icons+=("$dev_icon")
-        conn_batts+=("$batt_val")
-      fi
-    fi
-  done < <(bt_cmd "paired-devices"; bt_cmd "devices")
-
-  num_conn="${#conn_macs[@]}"
-  if [ "$num_conn" -eq 0 ]; then
-    if [ "$is_scanning" -eq 1 ]; then
-      echo "%{F${COLOR_BLUE:-}}󰑐 %{F${COLOR_TEXT:-}}Buscando...%{F-}"
-    else
-      echo "%{F${COLOR_SAPPHIRE:-}}󰂯%{F-}"
-    fi
-  elif [ "$num_conn" -eq 1 ]; then
-    icon="${conn_icons[0]}"
-    name="${conn_names[0]}"
-    short_name=$(echo "$name" | cut -c1-14)
-    batt="${conn_batts[0]}"
-    batt_str=$(format_batt "$batt")
-    scan_badge=""
-    [ "$is_scanning" -eq 1 ] && scan_badge="%{F${COLOR_YELLOW:-}}󰑐 %{F-}"
-    if [ -n "$batt_str" ]; then
-      echo "$scan_badge%{F${COLOR_BLUE:-}}$icon%{F-} $short_name  $batt_str"
-    else
-      echo "$scan_badge%{F${COLOR_BLUE:-}}$icon%{F-} $short_name"
-    fi
-  else
-    icons_str=""
-    main_idx=0
-    for i in "${!conn_icons[@]}"; do
-      ic="${conn_icons[$i]}"
-      icons_str="$icons_str%{F${COLOR_BLUE:-}}$ic%{F-} "
-      if [ "$ic" = "󰥰" ] || [ "$ic" = "󰋋" ] || [ "$ic" = "󰓃" ]; then
-        main_idx=$i
+battery_percent() { # path mac
+  local path="$1" mac="$2" val=""
+  val="$(prop_str "$path" "$BLUEZ.Battery1" Percentage)"
+  if [ -z "$val" ]; then
+    # Fallback para sysfs (/sys/class/power_supply)
+    local mac_clean="${mac//:/_}"
+    local mac_lower="${mac_clean,,}"
+    local pdir
+    for pdir in /sys/class/power_supply/*"$mac_clean"* /sys/class/power_supply/*"$mac_lower"*; do
+      if [ -f "$pdir/capacity" ]; then
+        val="$(cat "$pdir/capacity" 2>/dev/null || true)"
+        [ -n "$val" ] && break
       fi
     done
-    main_name=$(echo "${conn_names[$main_idx]}" | cut -c1-12)
-    main_batt="${conn_batts[$main_idx]}"
-    batt_str=$(format_batt "$main_batt")
-    scan_badge=""
-    [ "$is_scanning" -eq 1 ] && scan_badge="%{F${COLOR_YELLOW:-}}󰑐 %{F-}"
-    if [ -n "$batt_str" ]; then
-      echo "$scan_badge$icons_str$main_name  $batt_str"
-    else
-      echo "$scan_badge$icons_str$main_name"
-    fi
+  fi
+  if ! [[ "$val" =~ ^[0-9]+$ ]] || [ "$val" -gt 100 ]; then
+    val=""
+  fi
+  printf '%s' "$val"
+}
+
+ADAPTER="$(adapter_path)"
+if [ -z "$ADAPTER" ]; then
+  echo "%{F${COLOR_SURFACE2:-}}󰂲%{F-}"
+  exit 0
+fi
+
+if [ "$(prop_bool "$ADAPTER" "$BLUEZ.Adapter1" Powered)" != "true" ]; then
+  echo "%{F${COLOR_SURFACE2:-}}󰂲%{F-}"
+  exit 0
+fi
+
+is_scanning=0
+[ "$(prop_bool "$ADAPTER" "$BLUEZ.Adapter1" Discovering)" = "true" ] && is_scanning=1
+
+conn_macs=()
+conn_names=()
+conn_icons=()
+conn_batts=()
+
+while IFS= read -r dpath; do
+  [ -z "$dpath" ] && continue
+  [ "$(prop_bool "$dpath" "$BLUEZ.Device1" Connected)" = "true" ] || continue
+
+  mac="$(mac_from_path "$dpath")"
+  name="$(prop_str "$dpath" "$BLUEZ.Device1" Alias)"
+  [ -z "$name" ] && name="$(prop_str "$dpath" "$BLUEZ.Device1" Name)"
+  [ -z "$name" ] && name="Dispositivo"
+
+  icon_class="$(prop_str "$dpath" "$BLUEZ.Device1" Icon)"
+  uuids="$(prop "$dpath" "$BLUEZ.Device1" UUIDs)"
+
+  conn_macs+=("$mac")
+  conn_names+=("$name")
+  conn_icons+=("$(get_device_icon "$icon_class" "$uuids" "$name")")
+  conn_batts+=("$(battery_percent "$dpath" "$mac")")
+done < <(device_paths)
+
+num_conn="${#conn_macs[@]}"
+if [ "$num_conn" -eq 0 ]; then
+  if [ "$is_scanning" -eq 1 ]; then
+    echo "%{F${COLOR_BLUE:-}}󰑐 %{F${COLOR_TEXT:-}}Buscando...%{F-}"
+  else
+    echo "%{F${COLOR_SAPPHIRE:-}}󰂯%{F-}"
+  fi
+elif [ "$num_conn" -eq 1 ]; then
+  icon="${conn_icons[0]}"
+  name="${conn_names[0]}"
+  short_name=$(echo "$name" | cut -c1-14)
+  batt_str=$(format_batt "${conn_batts[0]}")
+  scan_badge=""
+  [ "$is_scanning" -eq 1 ] && scan_badge="%{F${COLOR_YELLOW:-}}󰑐 %{F-}"
+  if [ -n "$batt_str" ]; then
+    echo "$scan_badge%{F${COLOR_BLUE:-}}$icon%{F-} $short_name  $batt_str"
+  else
+    echo "$scan_badge%{F${COLOR_BLUE:-}}$icon%{F-} $short_name"
   fi
 else
-  echo "%{F${COLOR_SURFACE2:-}}󰂲%{F-}"
+  icons_str=""
+  main_idx=0
+  for i in "${!conn_icons[@]}"; do
+    ic="${conn_icons[$i]}"
+    icons_str="$icons_str%{F${COLOR_BLUE:-}}$ic%{F-} "
+    if [ "$ic" = "󰥰" ] || [ "$ic" = "󰋋" ] || [ "$ic" = "󰓃" ]; then
+      main_idx=$i
+    fi
+  done
+  main_name=$(echo "${conn_names[$main_idx]}" | cut -c1-12)
+  batt_str=$(format_batt "${conn_batts[$main_idx]}")
+  scan_badge=""
+  [ "$is_scanning" -eq 1 ] && scan_badge="%{F${COLOR_YELLOW:-}}󰑐 %{F-}"
+  if [ -n "$batt_str" ]; then
+    echo "$scan_badge$icons_str$main_name  $batt_str"
+  else
+    echo "$scan_badge$icons_str$main_name"
+  fi
 fi

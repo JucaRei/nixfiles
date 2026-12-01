@@ -110,7 +110,7 @@ rec {
   bluetoothScriptPkg = writeShellApp {
     name = "polybar-bluetooth";
     runtimeInputs = [
-      pkgs.bluez
+      pkgs.systemd
       pkgs.gawk
       pkgs.gnugrep
       pkgs.gnused

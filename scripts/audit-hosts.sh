@@ -41,7 +41,7 @@ eval_host() {
   local name="$2"
   local attr="$3"
 
-  if [ "$SKIP_ISO" -eq 1 ] && [ "$kind" = "NixOS" ] && [[ "$name" == iso-* ]]; then
+  if [ "$SKIP_ISO" -eq 1 ] && [[ "$name" == iso-* ]]; then
     return 0
   fi
 
@@ -76,7 +76,12 @@ mapfile -t NIXOS_HOSTS < <(
 )
 for host in "${NIXOS_HOSTS[@]}"; do
   [ -z "$host" ] && continue
-  eval_host "NixOS" "$host" ".#nixosConfigurations.\"$host\".config.system.build.toplevel.drvPath"
+  if [[ "$host" == iso-* ]]; then
+    # ISOs precisam ser avaliadas pela imagem, não pelo toplevel.
+    eval_host "NixOS (ISO)" "$host" ".#nixosConfigurations.\"$host\".config.system.build.isoImage.drvPath"
+  else
+    eval_host "NixOS" "$host" ".#nixosConfigurations.\"$host\".config.system.build.toplevel.drvPath"
+  fi
 done
 
 printf '\n'

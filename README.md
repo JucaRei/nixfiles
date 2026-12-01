@@ -14,6 +14,8 @@ Configuração declarativa com **Nix Flakes** para **NixOS** e **Home Manager** 
 ./scripts/nx status   # mostra sua máquina e os caminhos
 ./scripts/nx apply    # valida, mostra o diff e aplica com nix-capped
 ./scripts/nx undo     # volta para a geração anterior
+./scripts/nx backup   # salva um snapshot do repositório
+./scripts/nx restore  # volta o snapshot mais recente
 ```
 
 O `nx` detecta automaticamente se a máquina é **NixOS** ou **Home Manager standalone**.
@@ -77,3 +79,17 @@ docs/            # documentação
 O `nx apply` sempre pede confirmação. Use `--yes` apenas quando tiver certeza.
 
 > 🔒 Segurança: o agente de IA não roda `switch`, `sudo` nem faz commit sem pedido explícito.
+
+---
+
+## 💿 Instalação e recuperação
+
+```bash
+./scripts/nx iso            # lista ou gera uma imagem ISO
+./scripts/nx install HOST   # roteiro de instalação/reinstalação
+./scripts/nx rescue         # roteiro de recuperação
+./scripts/nx backup         # snapshot do repositório
+./scripts/nx restore        # volta o snapshot mais recente
+```
+
+Detalhes em [docs/INSTALACAO.md](docs/INSTALACAO.md).

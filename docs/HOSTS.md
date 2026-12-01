@@ -28,7 +28,7 @@ Rodam em uma distro tradicional (Fedora, Debian etc.) e gerenciam apenas o ambie
 ### Particularidades
 
 - **`anubis`**: máquina com pouca RAM. Mantenha `system.programs.browsers.psd.enable = false;` para evitar falhas de espaço em `/run/user/1000`. MangoWM usa sintaxe `snake_case` (`border_px`, `exec_once`, `window_rule`).
-- **`nitro`**: GPU híbrida Intel + NVIDIA. O `nixGLType = "intel";` é obrigatório porque a Intel gerencia o display. **Nunca** ative `nvidia-drm.modeset=1` nesta máquina.
+- **`nitro`**: GPU híbrida Intel + NVIDIA. O `nixGLType = "intel";` é obrigatório porque a Intel gerencia o display. **Nunca** ative `nvidia-drm.modeset=1` nesta máquina. Para o Wi-Fi (Intel 9560) e a memória, rode `sudo ./scripts/nitro-tune.sh --apply` e reinicie — veja [ERROS-COMUNS.md](ERROS-COMUNS.md#17-o-wi-fi-cai-sozinho-ou-fica-lento).
 - **`virtual`**, **`virtualvm`** e **`anubisvm`**: VMs. Evitam compositor pesado e usam perfis de vídeo mais leves.
 - **`fedora`**: instalação standalone clássica com BSPWM.
 
@@ -67,8 +67,17 @@ O `hosts.nix` também declara imagens live em `isos = [ ... ]`:
 - `iso-bspwm`
 - `iso-dwm`
 - `iso-console` (sem interface gráfica)
+- `iso-rocinante` (dedicada ao MacBook Pro 4,1)
 
 Para gerar uma ISO:
+
+```bash
+./scripts/nx iso            # lista
+./scripts/nx iso xfce4      # gera iso-xfce4
+./scripts/nx iso rocinante  # gera iso-rocinante
+```
+
+Ou direto:
 
 ```bash
 nix build .#nixosConfigurations.iso-xfce4.config.system.build.isoImage
@@ -78,14 +87,14 @@ O arquivo `.iso` fica em `./result/iso/`.
 
 ---
 
-## Pastas legadas
+## Pastas compartilhadas
 
-Alguns diretórios existem por histórico e **não** têm saída no flake. Não assuma que buildam:
+Nem toda pasta em `nixos/hosts/` é um host:
 
-- `nixos/hosts/disabled/nixtro`
-- `nixos/hosts/disabled/virtualvm`
+- `nixos/hosts/iso/` — configuração comum das ISOs genéricas (`iso-xfce4`, `iso-gnome`, etc.);
+- `nixos/hosts/_shared/` — configuração compartilhada entre hosts (ex.: convidados de VM).
 
-Se for reativar alguma, registre-a em `hosts.nix` e valide com `./scripts/nx check`.
+Essas pastas não têm saída própria no flake.
 
 ---
 

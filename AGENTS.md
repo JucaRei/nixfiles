@@ -17,6 +17,7 @@ Usuário padrão: `juca`. Idioma: comentários e docs em pt-BR; identificadores 
 | Instalar ou remover programas (CLI / GUI) | `<home-manager\|nixos>/hosts/<host>/apps.nix` (`my.apps.*`) | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md#6-instalar-um-programa) |
 | Validar sintaxe simples e regras dos arquivos de configuração | `./scripts/check-settings.sh` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md) |
 | Criar uma nova máquina | `./scripts/nx new-host` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md#10-criar-uma-máquina-nova) |
+| Gerar uma ISO, instalar ou recuperar o sistema | `./scripts/nx iso`, `nx install`, `nx rescue` | [INSTALACAO.md](docs/INSTALACAO.md#7-imagens-iso-e-recuperação) |
 | Registrar / alterar arquitetura, plataforma ou WM de hosts | `hosts.nix` | [hosts.nix](hosts.nix) |
 | Modificar configurações avançadas de um host | `<home-manager\|nixos>/hosts/<host>/avancado.nix` | AGENTS.md local do host |
 | Alterar perfis compartilhados de usuário ou sistema | `profiles/home/` ou `profiles/nixos/` | [profiles/](profiles/) |
@@ -24,6 +25,7 @@ Usuário padrão: `juca`. Idioma: comentários e docs em pt-BR; identificadores 
 | Adicionar novo módulo de usuário ou sistema | Criar pasta em `modules/<hm\|nixos>/.../` com `default.nix` (auto-import) | Regra 10 (Convenções Nix) |
 | Consultar tipos e opções declarativas disponíveis | `docs/OPTIONS.md` | [OPTIONS.md](docs/OPTIONS.md) |
 | Testar, aplicar ou fazer rollback de configurações | `./scripts/nx <check\|apply\|rollback>` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md#8-aplicar-as-mudanças) |
+| Fazer backup do repositório ou voltar um snapshot | `./scripts/nx <backup\|restore>` | [COMANDOS-NX.md](docs/COMANDOS-NX.md#backup-e-restauração) |
 
 ## Mapa do repositório
 
@@ -58,7 +60,7 @@ Usuário padrão: `juca`. Idioma: comentários e docs em pt-BR; identificadores 
 | `rocinante-vm`, `rocinante-hyperv` | NixOS (VM) | NixOS | BSPWM | `nixosConfigurations.<host>` | `nixos/hosts/<host>/` |
 | `iso-*` | ISO live | NixOS | variável | `nixosConfigurations.iso-<desktop>` | — |
 
-Diretórios em `nixos/hosts/` **sem** saída no flake (legado, não assumir que buildam): `nixtro`, `soyoz`, `virtual`, `zion`, `virtualvm`.
+`nixos/hosts/iso/` e `nixos/hosts/_shared/` são pastas de apoio (ISOs genéricas e configuração compartilhada), não hosts com saída própria no flake.
 
 ## Convenções Nix
 

@@ -74,10 +74,16 @@ Conforme declarado em `hosts.nix` sob `nixos`:
 - **`nix build .#nixosConfigurations.iso-console.config.system.build.isoImage`**
   Gera uma imagem ISO bootável do NixOS customizada (o arquivo `.iso` estará dentro de `./result/iso/`). Outras ISOs disponíveis em `hosts.nix`: `iso-xfce4`, `iso-bspwm`, `iso-dwm`, `iso-gnome`, `iso-mate`, `iso-pantheon`.
 
+- **`./scripts/nx iso [nome]`**
+  Lista as ISOs declaradas ou gera uma delas com limite de recursos. A imagem fica em `./result/iso/`.
+
 ### 🌐 Instalação Remota com `nixos-anywhere`
 
 - **`nix run github:numtide/nixos-anywhere -- --flake .#rocinante-vm root@<IP_DA_MAQUINA>`**
   Instala o NixOS remotamente via SSH em qualquer servidor/máquina com suporte a Linux básico.
+
+- **`./scripts/nx install <host>`** e **`./scripts/nx rescue`**
+  Mostram, respectivamente, o roteiro de instalação/reinstalação e o de recuperação. O `nx` apenas exibe os comandos; não executa `sudo`, `nixos-anywhere`, `nixos-install` nem `dd`.
 
 ---
 

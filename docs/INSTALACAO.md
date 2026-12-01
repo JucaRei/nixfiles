@@ -185,7 +185,59 @@ sudo nixos-rebuild dry-build --flake .#nome-da-maquina
 
 ---
 
-## 7. Casos especiais
+## 7. Imagens ISO e recuperação
+
+### 7.1. Gerar uma ISO
+
+O `hosts.nix` declara ISOs genéricas (`isos = [ ... ]`) e ISOs dedicadas (ex.: `iso-rocinante`).
+
+```bash
+./scripts/nx iso            # lista as ISOs disponíveis
+./scripts/nx iso xfce4      # gera iso-xfce4
+./scripts/nx iso rocinante  # gera iso-rocinante
+```
+
+A imagem final fica em `./result/iso/`. Também é possível construir direto:
+
+```bash
+nix build .#nixosConfigurations.iso-xfce4.config.system.build.isoImage
+```
+
+### 7.2. Gravar em pendrive
+
+> ⚠️ Confira o dispositivo com `lsblk` antes. O `dd` apaga tudo no destino.
+
+```bash
+sudo dd if=result/iso/ARQUIVO.iso of=/dev/sdX bs=4M status=progress oflag=sync
+```
+
+### 7.3. Instalar em outra máquina com `nixos-anywhere`
+
+Com a máquina de destino acessível por SSH (live ISO ou sistema existente):
+
+```bash
+nixos-anywhere --flake .#nome-da-maquina root@IP-DA-MAQUINA
+```
+
+### 7.4. Recuperar um NixOS que não inicia
+
+1. No GRUB, escolha uma geração anterior.
+2. Se o sistema inicia, volte com `sudo nixos-rebuild --rollback switch`.
+3. Se não inicia, use uma ISO de recuperação, monte o sistema e entre com `nixos-enter`:
+
+```bash
+sudo mount /dev/sda2 /mnt
+sudo mount /dev/sda1 /mnt/boot
+sudo nixos-enter --root /mnt
+```
+
+O roteiro completo também aparece em `./scripts/nx rescue`.
+
+> O `nx` mostra os comandos, mas **não executa** `sudo`, `nixos-anywhere`, `nixos-install` nem `dd`.
+
+---
+
+## 8. Casos especiais
 
 ### Máquina com pouca RAM
 
@@ -207,7 +259,7 @@ O bloqueador (i3lock/hyprlock) precisa de helpers PAM em `/run/wrappers/bin/`. O
 
 ---
 
-## 8. Problemas na instalação
+## 9. Problemas na instalação
 
 | Problema | Solução |
 |---|---|

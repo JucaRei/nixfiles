@@ -290,7 +290,89 @@ Feche navegador e outros programas pesados. Em máquinas de 2 GB, evite rodar a 
 
 ---
 
-## 17. Ainda não resolveu?
+## 17. O Wi-Fi cai sozinho ou fica lento
+
+**O que significa:** no `nitro` (Intel Wireless-AC 9560), o firmware pode quebrar quando o sistema fica sob pressão de memória. Confira no log:
+
+```bash
+journalctl -k -b | grep -iE 'iwlwifi.*(Microcode SW error|Failed to alloc_pages)'
+```
+
+Mensagens como `Microcode SW error detected`, `FW error in SYNC CMD STATISTICS_CMD` e `Failed to alloc_pages` indicam que o firmware travou; a conexão só volta num reset automático (pode levar minutos).
+
+**Como resolver:**
+
+```bash
+./scripts/nitro-tune.sh               # mostra o que está diferente (sem root)
+sudo ./scripts/nitro-tune.sh --apply  # grava os arquivos
+sudo ./scripts/nitro-tune.sh --refresh # regenera initramfs + GRUB (dracut/update-grub)
+```
+
+O `--apply` já chama o `--refresh` no fim. No Debian 13 (trixie) o host usa **dracut**, não `update-initramfs`: o script detecta `update-initramfs`, `dracut --force --regenerate-all` ou `mkinitcpio -P`, e `update-grub`/`grub-mkconfig` (que ficam em `/usr/sbin`).
+
+O script desliga o power save do Wi-Fi (NetworkManager e TLP), fixa `iwlmvm power_scheme=1`, desativa o `zswap` (que comprimia duas vezes junto com o `zram`) e reserva memória livre para evitar novas falhas de alocação. Depois de aplicar, **reinicie** para o `zswap.enabled=0` e os parâmetros do `iwlwifi` valerem.
+
+---
+
+## 18. O sistema trava ou fica lento sob carga
+
+**O que significa:** pressão de memória (Electron, navegador, builds) somada a `zram` + `zswap`; o `kswapd0` passa a disputar CPU e o sistema engasga.
+
+Sinais no log:
+
+```bash
+journalctl -k -b | grep -iE 'page allocation failure|Write-error on swap-device|oom-kill'
+```
+
+**Como resolver:**
+
+1. Rode `sudo ./scripts/nitro-tune.sh --apply` (desativa o zswap e antecipa o `earlyoom`).
+2. Confira o `earlyoom`: `systemctl status earlyoom`.
+3. Rode builds com `./scripts/nx check`/`nx apply`, que já limitam CPU e RAM.
+
+---
+
+## 19. O sistema não inicia ou preciso recuperar
+
+O roteiro completo está em:
+
+```bash
+./scripts/nx rescue
+```
+
+Resumo:
+
+1. No GRUB, escolha uma geração anterior.
+2. Se o sistema inicia: `sudo nixos-rebuild --rollback switch`.
+3. Se não inicia: gere uma ISO (`./scripts/nx iso rocinante`), grave no pendrive, monte o sistema e entre com `sudo nixos-enter --root /mnt`.
+
+---
+
+## 20. Apaguei ou mudei algo e quero voltar
+
+**O que significa:** você editou um arquivo, apagou uma pasta ou aplicou uma configuração que não gostou.
+
+**Como resolver:**
+
+Se o problema é no **sistema** (programas, tema aplicado, serviços), volte uma geração:
+
+```bash
+./scripts/nx undo
+```
+
+Se o problema é nos **arquivos do repositório**, use um snapshot:
+
+```bash
+./scripts/nx backup --list     # vê o que existe
+./scripts/nx restore           # volta o mais recente
+./scripts/nx restore <data>    # volta um específico
+```
+
+O `nx apply` cria um snapshot automático antes de aplicar, então quase sempre existe um estado bom para voltar.
+
+---
+
+## 21. Ainda não resolveu?
 
 Reúna estas informações e peça ajuda:
 

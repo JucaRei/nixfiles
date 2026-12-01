@@ -339,6 +339,9 @@ let
                 nativeBuildInputs = [
                   pkgs.bash
                   pkgs.coreutils
+                  pkgs.findutils
+                  pkgs.gnutar
+                  pkgs.gzip
                   pkgs.gawk
                   pkgs.gnused
                   pkgs.gnugrep

@@ -1,24 +1,10 @@
 {
   lib,
   pkgs,
-  config,
   ...
 }:
 {
   config = {
-    # Allow insecure broadcom-sta (CVE-2019-9501/9502) — required for BCM43xx Wi-Fi
-    # on MacBook Pro 4,1. No maintained alternative exists for this chipset.
-    nixpkgs.config.permittedInsecurePackages = [
-      "broadcom-sta-6.30.223.271-63-7.1.9"
-      "broadcom-sta-6.30.223.271-63-7.2.9"
-      "broadcom-sta-6.30.223.271-63-7.2.11"
-      "broadcom-sta-6.30.223.271-63-7.2.15"
-      "broadcom-sta"
-    ];
-    nixpkgs.config.allowInsecurePredicate =
-      pkg:
-      lib.hasPrefix "broadcom-sta" (lib.getName pkg)
-      || lib.strings.hasInfix "broadcom-sta" (lib.getName pkg);
     # --- MacBook Pro 4,1 Specific Hardware ---
     # The MBP 4,1 has a 32-bit EFI booting a 64-bit CPU.
     # Standard NixOS ISOs assume 64-bit EFI and systemd initrd,
@@ -85,21 +71,6 @@
       # Justification: Override upstream installation-cd-graphical-base.nix hardcoded true; Plymouth hangs on 8600M GT + nouveau
       plymouth.enable = lib.mkForce false;
 
-      # Blacklist open-source Broadcom drivers that conflict with broadcom_sta (wl)
-      blacklistedKernelModules = [
-        "b43"
-        "b43legacy"
-        "bcma"
-        "brcmsmac"
-        "brcmfmac"
-        "ssb"
-      ];
-
-      # Load broadcom_sta for BCM43xx Wi-Fi in the live environment
-      extraModulePackages = [
-        config.boot.kernelPackages.broadcom_sta
-      ];
-
       # Support common filesystems for rescue & installation
       supportedFilesystems = [
         "btrfs"
@@ -115,6 +86,9 @@
 
     # Enable all firmware for broadest Wi-Fi/Bluetooth/GPU compatibility
     hardware = {
+      # Wi-Fi Broadcom BCM43xx: driver `wl` + blacklist dos drivers abertos.
+      wifi.broadcomSta.enable = true;
+
       enableAllFirmware = true;
       enableRedistributableFirmware = true;
       wirelessRegulatoryDatabase = true;

@@ -135,6 +135,12 @@ O diagnóstico explica o problema em português e diz o que fazer. Se precisar, 
 - [Comandos do nx](docs/COMANDOS-NX.md)
 - [Guia rápido](docs/GUIA-RAPIDO.md)
 
+Se o sistema não inicia mais, o roteiro de recuperação está em:
+
+```bash
+./scripts/nx rescue
+```
+
 Os logs de cada aplicação ficam em `.nx-logs/`. Os backups automáticos ficam em `.nx-backups/`.
 
 ---
