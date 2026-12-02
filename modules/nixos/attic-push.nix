@@ -10,7 +10,7 @@ in
   # Captura todas as saídas construídas localmente pelo daemon.
   nix.settings.post-build-hook = "${atticPush}/bin/attic-push-hook";
 
-  # Diretórios exclusivos do root.
+  # Estado exclusivo do serviço root.
   systemd.tmpfiles.rules = [
     "d /var/lib/attic-push 0700 root root -"
     "d /var/lib/attic-push/queue 0700 root root -"
@@ -19,27 +19,36 @@ in
     "d /var/lib/attic-push/.config 0700 root root -"
   ];
 
-  # Worker responsável pelo envio ao Attic.
   systemd.services.attic-push = {
     description = "Publish local Nix outputs to Attic";
+
+    unitConfig = {
+      StartLimitIntervalSec = 0;
+    };
 
     serviceConfig = {
       Type = "oneshot";
       User = "root";
       Group = "root";
+      UMask = "0077";
+      TimeoutStartSec = "infinity";
+
+      Restart = "on-failure";
+      RestartSec = "60s";
+
       ExecStart = "${atticPush}/bin/attic-push-worker";
 
       Environment = [
         "HOME=/var/lib/attic-push"
         "XDG_CONFIG_HOME=/var/lib/attic-push/.config"
+        "ATTIC_PUSH_STATE_DIR=/var/lib/attic-push"
+        "ATTIC_PUSH_CACHE=transpeed:homelab"
       ];
     };
   };
 
-  # Processa rapidamente quando novos caminhos entram na fila.
   systemd.paths.attic-push = {
     description = "Watch Attic push queue";
-
     wantedBy = [ "multi-user.target" ];
 
     pathConfig = {
@@ -48,10 +57,8 @@ in
     };
   };
 
-  # Recuperação periódica de falhas e interrupções.
   systemd.timers.attic-push = {
     description = "Retry pending Attic uploads";
-
     wantedBy = [ "timers.target" ];
 
     timerConfig = {

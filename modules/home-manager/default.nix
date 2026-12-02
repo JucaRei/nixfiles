@@ -83,12 +83,27 @@ in
 
         settings = {
           experimental-features = "flakes nix-command";
+
           trusted-users = [
             "${username}"
             "@wheel"
           ];
+
+          substituters = [
+            "https://cache.nixos.org/"
+            "https://nix-community.cachix.org"
+            "http://10.10.10.66:4561/homelab"
+          ];
+
+          trusted-public-keys = [
+            "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+            "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+            "homelab:WF+I9JLLpCXgkO7JsZnu5pxQWRYSNEZVnKA02TZw7KQ="
+          ];
+
+          netrc-file = "/home/juca/.config/nix/netrc";
+
           warn-dirty = false;
-          # Auto-optimize store to reduce disk usage
           auto-optimise-store = true;
         };
 

@@ -8,8 +8,8 @@
 }:
 
 let
-  hook = writeShellApplication {
-    name = "attic-push-hook";
+  enqueue = writeShellApplication {
+    name = "attic-push-enqueue";
     runtimeInputs = [
       coreutils
       util-linux
@@ -17,34 +17,26 @@ let
     ];
 
     text = ''
-      STATE_DIR=/var/lib/attic-push
+      STATE_DIR="''${ATTIC_PUSH_STATE_DIR:-/var/lib/attic-push}"
       QUEUE_DIR="$STATE_DIR/queue"
       ROOTS_DIR="$STATE_DIR/roots"
       PROCESSING_DIR="$STATE_DIR/processing"
 
       log() {
-        echo "attic-push-hook: $*" >&2
+        echo "attic-push-enqueue: $*" >&2
       }
 
-      # O hook nunca deve interromper builds.
-      if ! mkdir -p "$QUEUE_DIR" "$ROOTS_DIR" "$PROCESSING_DIR"; then
-        log "não foi possível preparar os diretórios"
+      if [ "$#" -eq 0 ]; then
+        log "nenhum caminho informado"
         exit 0
       fi
 
-      if ! exec 9>"$STATE_DIR/lock"; then
-        log "não foi possível abrir o lock"
-        exit 0
-      fi
+      mkdir -p "$QUEUE_DIR" "$ROOTS_DIR" "$PROCESSING_DIR"
 
-      if ! flock 9; then
-        log "não foi possível adquirir o lock"
-        exit 0
-      fi
+      exec 9>"$STATE_DIR/queue.lock"
+      flock 9
 
-      read -r -a outputs <<< "''${OUT_PATHS:-}"
-
-      for out in "''${outputs[@]}"; do
+      for out in "$@"; do
         case "$out" in
           /nix/store/*) ;;
           *)
@@ -53,21 +45,16 @@ let
             ;;
         esac
 
+        if [ ! -e "$out" ]; then
+          log "caminho inexistente: $out"
+          continue
+        fi
+
         base="''${out##*/}"
         root="$ROOTS_DIR/$base"
         queued="$QUEUE_DIR/$base"
         processing="$PROCESSING_DIR/$base"
 
-        # Cria uma GC root antes de registrar o caminho na fila.
-        if [ ! -e "$root" ] && [ ! -L "$root" ]; then
-          if ! nix-store --add-root "$root" --indirect --realise "$out" >/dev/null 2>&1; then
-            log "falha ao criar GC root para $out"
-            continue
-          fi
-        fi
-
-        # Um caminho já enfileirado ou em publicação não precisa
-        # de outra entrada simultânea.
         if [ -e "$queued" ] || [ -e "$processing" ]; then
           continue
         fi
@@ -78,16 +65,54 @@ let
         }
 
         if ! printf '%s\n' "$out" > "$tmp"; then
-          rm -f "$tmp"
+          rm -f -- "$tmp"
           log "falha ao gravar $out"
           continue
         fi
 
-        if ! mv "$tmp" "$queued"; then
-          rm -f "$tmp"
+        created_root=0
+
+        if [ ! -e "$root" ] && [ ! -L "$root" ]; then
+          if ! nix-store --add-root "$root" --indirect --realise "$out" >/dev/null 2>&1; then
+            rm -f -- "$tmp" "$root"
+            log "falha ao criar GC root para $out"
+            continue
+          fi
+          created_root=1
+        fi
+
+        if ! mv -- "$tmp" "$queued"; then
+          rm -f -- "$tmp"
+
+          if [ "$created_root" -eq 1 ] &&
+             [ ! -e "$queued" ] &&
+             [ ! -e "$processing" ]; then
+            rm -f -- "$root"
+          fi
+
           log "falha ao enfileirar $out"
         fi
       done
+    '';
+  };
+
+  hook = writeShellApplication {
+    name = "attic-push-hook";
+    runtimeInputs = [ enqueue ];
+
+    text = ''
+      log() {
+        echo "attic-push-hook: $*" >&2
+      }
+
+      # O post-build-hook nunca deve interromper uma build.
+      read -r -a outputs <<< "''${OUT_PATHS:-}" || true
+
+      if [ "''${#outputs[@]}" -gt 0 ]; then
+        if ! attic-push-enqueue "''${outputs[@]}"; then
+          log "falha ao enfileirar saídas"
+        fi
+      fi
 
       exit 0
     '';
@@ -102,10 +127,11 @@ let
     ];
 
     text = ''
-      STATE_DIR=/var/lib/attic-push
+      STATE_DIR="''${ATTIC_PUSH_STATE_DIR:-/var/lib/attic-push}"
       QUEUE_DIR="$STATE_DIR/queue"
       ROOTS_DIR="$STATE_DIR/roots"
       PROCESSING_DIR="$STATE_DIR/processing"
+      ATTIC_CACHE="''${ATTIC_PUSH_CACHE:-transpeed:homelab}"
 
       log() {
         echo "attic-push-worker: $*" >&2
@@ -113,10 +139,35 @@ let
 
       mkdir -p "$QUEUE_DIR" "$ROOTS_DIR" "$PROCESSING_DIR"
 
-      exec 9>"$STATE_DIR/lock"
+      # Um único worker pode processar a fila por vez.
+      exec 8>"$STATE_DIR/worker.lock"
 
-      # Recupera entradas deixadas em processamento por uma
-      # interrupção ou falha anterior.
+      if ! flock -n 8; then
+        log "outro worker já está em execução"
+        exit 0
+      fi
+
+      # Lock compartilhado com o processo de enqueue.
+      exec 9>"$STATE_DIR/queue.lock"
+
+      discard_entry() {
+        local processing_path="$1"
+        local root_path="$2"
+        local queued_path="$3"
+
+        flock 9
+        rm -f -- "$processing_path"
+
+        if [ ! -e "$queued_path" ]; then
+          rm -f -- "$root_path"
+        fi
+
+        flock -u 9
+      }
+
+      had_failure=0
+
+      # Recupera entradas interrompidas.
       flock 9
 
       for entry in "$PROCESSING_DIR"/*; do
@@ -126,9 +177,25 @@ let
         queued="$QUEUE_DIR/$base"
 
         if [ ! -e "$queued" ]; then
-          mv "$entry" "$queued"
+          if ! mv -- "$entry" "$queued"; then
+            log "falha ao recuperar $base"
+            had_failure=1
+          fi
         else
-          rm -f "$entry"
+          rm -f -- "$entry"
+        fi
+      done
+
+      # Remove GC roots órfãs deixadas por interrupções no enqueue.
+      for root in "$ROOTS_DIR"/*; do
+        [ -e "$root" ] || [ -L "$root" ] || continue
+
+        base="''${root##*/}"
+
+        if [ ! -e "$QUEUE_DIR/$base" ] &&
+           [ ! -e "$PROCESSING_DIR/$base" ]; then
+          rm -f -- "$root"
+          log "GC root órfã removida: $base"
         fi
       done
 
@@ -140,9 +207,9 @@ let
         base="''${entry##*/}"
         processing="$PROCESSING_DIR/$base"
         root="$ROOTS_DIR/$base"
+        queued="$QUEUE_DIR/$base"
 
-        # Reserva a entrada atomicamente, sem manter o lock
-        # durante a comunicação com o servidor Attic.
+        # Reserva a entrada atomicamente.
         flock 9
 
         if [ ! -f "$entry" ]; then
@@ -150,44 +217,54 @@ let
           continue
         fi
 
-        if ! mv "$entry" "$processing"; then
+        if ! mv -- "$entry" "$processing"; then
           flock -u 9
+          log "falha ao reservar $base"
+          had_failure=1
           continue
         fi
 
         flock -u 9
 
+        store_path=""
         IFS= read -r store_path < "$processing" || true
 
         case "$store_path" in
           /nix/store/*) ;;
           *)
             log "entrada inválida: $base"
+            discard_entry "$processing" "$root" "$queued"
+            had_failure=1
             continue
             ;;
         esac
 
-        if attic push transpeed:homelab "$store_path"; then
+        if [ ! -e "$store_path" ]; then
+          log "caminho não existe mais: $store_path"
+          discard_entry "$processing" "$root" "$queued"
+          had_failure=1
+          continue
+        fi
+
+        if attic push --ignore-upstream-cache-filter "$ATTIC_CACHE" "$store_path"; then
           flock 9
 
-          rm -f "$processing"
+          rm -f -- "$processing"
 
-          # Só libera a GC root se nenhuma nova entrada
-          # para o mesmo caminho tiver sido criada.
-          if [ ! -e "$QUEUE_DIR/$base" ]; then
-            rm -f "$root"
+          if [ ! -e "$queued" ]; then
+            rm -f -- "$root"
           fi
 
           flock -u 9
           log "publicado: $store_path"
         else
-          # Mantém a entrada em processing para nova tentativa.
-          # A próxima execução do worker irá recuperá-la.
+          # Mantém processing e GC root para a próxima tentativa.
           log "falha ao publicar: $store_path"
+          had_failure=1
         fi
       done
 
-      exit 0
+      exit "$had_failure"
     '';
   };
 
@@ -195,6 +272,7 @@ in
 symlinkJoin {
   name = "attic-push";
   paths = [
+    enqueue
     hook
     worker
   ];
