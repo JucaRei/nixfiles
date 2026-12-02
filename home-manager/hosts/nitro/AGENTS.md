@@ -38,6 +38,20 @@ Correções em vigor:
 > [!warning] `nvidia-drm.modeset=1`
 > A linha de comando do kernel atual tem `nvidia-drm.modeset=1 nvidia-drm.fbdev=1`, embora a decisão registrada acima diga para nunca ativar. Se o GLX da Intel quebrar ou houver travamento ao alternar VT/suspender, esses parâmetros são os primeiros suspeitos.
 
+## Attic (cache binário self-hosted)
+
+O procedimento geral (servidor, onboarding de máquinas, operação e troubleshooting)
+está em [`docs/ATTIC.md`](../../../docs/ATTIC.md). Pontos específicos do Nitro:
+
+- É Debian com **Lix** e Home Manager standalone: o hook do daemon precisa ser
+  instalado à mão com `sudo ./scripts/attic-hook.sh install` (e de novo após cada
+  switch que reconstrua o pacote `attic-push`).
+- O hook roda como root, mas a fila pertence a `juca`; o binário
+  `attic-push-hook-daemon` usa `setpriv` para reduzir privilégios. O daemon nunca
+  lê o token do Attic.
+- Serviço, path e timer são **de usuário** (`systemctl --user`).
+- Item em `processing` é recuperado automaticamente; não apagar à mão.
+
 ## Como prosseguir
 
 - Alterações em atalhos e layout do BSPWM devem ser feitas nos módulos de `desktop/environments/bspwm/`.

@@ -333,6 +333,8 @@ let
                 touch $out
               '';
 
+          attic-push = self.packages.${system}.attic-push-tests;
+
           nx-tests =
             pkgs.runCommand "check-nx"
               {

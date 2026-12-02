@@ -22,6 +22,7 @@ Usuário padrão: `juca`. Idioma: comentários e docs em pt-BR; identificadores 
 | Modificar configurações avançadas de um host | `<home-manager\|nixos>/hosts/<host>/avancado.nix` | AGENTS.md local do host |
 | Alterar perfis compartilhados de usuário ou sistema | `profiles/home/` ou `profiles/nixos/` | [profiles/](profiles/) |
 | Ajustar ponte de repasse desktop (NixOS → Home Manager) | `modules/nixos/desktop/settings-bridge.nix` | `modules/nixos/desktop/settings-bridge.nix` |
+| Publicar builds locais no cache Attic (e puxar em vez de recompilar) | `scripts/attic-hook.sh`, `modules/home-manager/attic-push.nix` | [ATTIC.md](docs/ATTIC.md) |
 | Adicionar novo módulo de usuário ou sistema | Criar pasta em `modules/<hm\|nixos>/.../` com `default.nix` (auto-import) | Regra 10 (Convenções Nix) |
 | Consultar tipos e opções declarativas disponíveis | `docs/OPTIONS.md` | [OPTIONS.md](docs/OPTIONS.md) |
 | Testar, aplicar ou fazer rollback de configurações | `./scripts/nx <check\|apply\|rollback>` | [GUIA-RAPIDO.md](docs/GUIA-RAPIDO.md#8-aplicar-as-mudanças) |

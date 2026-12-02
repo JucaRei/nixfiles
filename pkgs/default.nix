@@ -1,7 +1,13 @@
 # Custom packages, that can be defined similarly to ones from nixpkgs
 # You can build them using 'nix build .#example'
 
-pkgs: {
+pkgs:
+let
+  atticPush = pkgs.callPackage ./system/attic-push {
+    attic-client = pkgs.unstable.attic-client;
+  };
+in
+{
   # Images
   juca-avatar = pkgs.callPackage ./desktop/avatar/juca-avatar { };
 
@@ -54,8 +60,13 @@ pkgs: {
   };
 
   # Attic
-  attic-push = pkgs.callPackage ./system/attic-push {
-    attic-client = pkgs.unstable.attic-client;
+  attic-push = atticPush;
+  attic-push-tests = pkgs.callPackage ./system/attic-push/tests.nix { };
+
+  # post-build-hook do daemon; os módulos sobrescrevem `user`/`home`/`stateDir`
+  # com os valores do host (os padrões aqui são só fallback para o usuário juca).
+  attic-push-daemon-hook = pkgs.callPackage ./system/attic-push/hook-daemon.nix {
+    attic-push = atticPush;
   };
 
   # Browser front-end

@@ -56,6 +56,7 @@ let
         processing="$PROCESSING_DIR/$base"
 
         if [ -e "$queued" ] || [ -e "$processing" ]; then
+          log "já enfileirado: $out"
           continue
         fi
 
@@ -91,6 +92,8 @@ let
           fi
 
           log "falha ao enfileirar $out"
+        else
+          log "enfileirado: $out"
         fi
       done
     '';
@@ -109,6 +112,8 @@ let
       read -r -a outputs <<< "''${OUT_PATHS:-}" || true
 
       if [ "''${#outputs[@]}" -gt 0 ]; then
+        log "enfileirando ''${#outputs[@]} caminho(s) em ''${ATTIC_PUSH_STATE_DIR:-/var/lib/attic-push}"
+
         if ! attic-push-enqueue "''${outputs[@]}"; then
           log "falha ao enfileirar saídas"
         fi
@@ -131,11 +136,16 @@ let
       QUEUE_DIR="$STATE_DIR/queue"
       ROOTS_DIR="$STATE_DIR/roots"
       PROCESSING_DIR="$STATE_DIR/processing"
-      ATTIC_CACHE="''${ATTIC_PUSH_CACHE:-transpeed:homelab}"
+      ATTIC_CACHE="''${ATTIC_PUSH_CACHE-attic:homelab}"
 
       log() {
         echo "attic-push-worker: $*" >&2
       }
+
+      if [ -z "$ATTIC_CACHE" ]; then
+        log "ATTIC_PUSH_CACHE está vazio"
+        exit 1
+      fi
 
       mkdir -p "$QUEUE_DIR" "$ROOTS_DIR" "$PROCESSING_DIR"
 
@@ -234,7 +244,6 @@ let
           *)
             log "entrada inválida: $base"
             discard_entry "$processing" "$root" "$queued"
-            had_failure=1
             continue
             ;;
         esac
@@ -242,11 +251,12 @@ let
         if [ ! -e "$store_path" ]; then
           log "caminho não existe mais: $store_path"
           discard_entry "$processing" "$root" "$queued"
-          had_failure=1
           continue
         fi
 
-        if attic push --ignore-upstream-cache-filter "$ATTIC_CACHE" "$store_path"; then
+        # Sem --ignore-upstream-cache-filter: o Attic ignora caminhos que já
+        # estão assinados por um cache upstream (ex.: cache.nixos.org).
+        if attic push "$ATTIC_CACHE" "$store_path"; then
           flock 9
 
           rm -f -- "$processing"

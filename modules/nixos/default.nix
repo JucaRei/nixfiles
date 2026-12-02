@@ -58,10 +58,12 @@ in
           substituters = [
             "https://nix-community.cachix.org"
             "https://cache.nixos.org"
+            "http://10.10.10.66:4561/homelab"
           ];
           trusted-public-keys = [
             "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=" # nix-community cachix
             "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=" # NixOS cache
+            "homelab:j4Isq2m7uXSwLr0hZon1uFg7yml10VDXsyEsji735H0=" # Attic self-hosted
             # Add more if needed for other caches
           ];
           ### Avoid unwanted garbage collection when using nix-direnv

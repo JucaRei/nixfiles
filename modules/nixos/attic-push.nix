@@ -1,70 +1,34 @@
 {
   pkgs,
+  username,
   ...
 }:
 
 let
-  atticPush = pkgs.attic-push;
+  # Não ler `config.users.users.<name>.home`: `users.users` depende de
+  # `nix.nrBuildUsers`, que depende de `nix.settings` (onde o hook é definido),
+  # o que gera recursão infinita. O home padrão do usuário neste repo é fixo.
+  home = "/home/${username}";
+  stateDir = "${home}/.local/state/attic-push";
+
+  # O daemon executa o hook como root; o wrapper reduz privilégios para o
+  # usuário dono da fila (ver `pkgs/system/attic-push/hook-daemon.nix`).
+  # O caminho no Nix Store é imutável e faz parte da geração do sistema.
+  daemonHook = pkgs.attic-push-daemon-hook.override {
+    user = username;
+    inherit home stateDir;
+  };
 in
 {
-  # Captura todas as saídas construídas localmente pelo daemon.
-  nix.settings.post-build-hook = "${atticPush}/bin/attic-push-hook";
+  # Captura as saídas construídas localmente (não roda para substitutos).
+  nix.settings.post-build-hook = "${daemonHook}/bin/attic-push-hook-daemon";
 
-  # Estado exclusivo do serviço root.
-  systemd.tmpfiles.rules = [
-    "d /var/lib/attic-push 0700 root root -"
-    "d /var/lib/attic-push/queue 0700 root root -"
-    "d /var/lib/attic-push/roots 0700 root root -"
-    "d /var/lib/attic-push/processing 0700 root root -"
-    "d /var/lib/attic-push/.config 0700 root root -"
-  ];
+  # A fila é processada pelo serviço de usuário do Home Manager
+  # (`modules/home-manager/attic-push.nix`). O linger mantém o gerenciador de
+  # usuário ativo para o worker drenar a fila mesmo sem login.
+  users.users.${username}.linger = true;
 
-  systemd.services.attic-push = {
-    description = "Publish local Nix outputs to Attic";
-
-    unitConfig = {
-      StartLimitIntervalSec = 0;
-    };
-
-    serviceConfig = {
-      Type = "oneshot";
-      User = "root";
-      Group = "root";
-      UMask = "0077";
-      TimeoutStartSec = "infinity";
-
-      Restart = "on-failure";
-      RestartSec = "60s";
-
-      ExecStart = "${atticPush}/bin/attic-push-worker";
-
-      Environment = [
-        "HOME=/var/lib/attic-push"
-        "XDG_CONFIG_HOME=/var/lib/attic-push/.config"
-        "ATTIC_PUSH_STATE_DIR=/var/lib/attic-push"
-        "ATTIC_PUSH_CACHE=transpeed:homelab"
-      ];
-    };
-  };
-
-  systemd.paths.attic-push = {
-    description = "Watch Attic push queue";
-    wantedBy = [ "multi-user.target" ];
-
-    pathConfig = {
-      PathExistsGlob = "/var/lib/attic-push/queue/*";
-      Unit = "attic-push.service";
-    };
-  };
-
-  systemd.timers.attic-push = {
-    description = "Retry pending Attic uploads";
-    wantedBy = [ "timers.target" ];
-
-    timerConfig = {
-      OnBootSec = "2m";
-      OnUnitActiveSec = "5m";
-      Unit = "attic-push.service";
-    };
-  };
+  # Versões anteriores usavam estado root em /var/lib/attic-push. Remover
+  # libera as GC roots órfãs que impediam a coleta desses caminhos.
+  systemd.tmpfiles.rules = [ "R /var/lib/attic-push" ];
 }

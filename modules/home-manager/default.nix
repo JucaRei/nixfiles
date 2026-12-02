@@ -98,7 +98,7 @@ in
           trusted-public-keys = [
             "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
             "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-            "homelab:WF+I9JLLpCXgkO7JsZnu5pxQWRYSNEZVnKA02TZw7KQ="
+            "homelab:j4Isq2m7uXSwLr0hZon1uFg7yml10VDXsyEsji735H0="
           ];
 
           netrc-file = "/home/juca/.config/nix/netrc";
