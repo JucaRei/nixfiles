@@ -6,6 +6,11 @@
 # ser imutável e pertencer ao Nix Store, e a closure precisa de uma GC root
 # própria para não ser coletada quando a geração do Home Manager mudar.
 #
+# Além do hook, `install` aponta `netrc-file` do daemon para
+# `~/.config/nix/netrc` (quando o arquivo existe). Assim o daemon — e builds
+# disparados como root — conseguem baixar da cache privada sem duplicar o
+# token. `remove` só desfaz o que este script instalou.
+#
 # Uso:
 #   sudo scripts/attic-hook.sh install [--hook CAMINHO]
 #   sudo scripts/attic-hook.sh status
@@ -33,6 +38,9 @@ log() {
 usage() {
   cat <<'EOF'
 Instala o post-build-hook do attic-push no daemon Nix/Lix (sistemas não-NixOS).
+
+Também aponta o `netrc-file` do daemon para o netrc do usuário, para o pull
+com a cache privada funcionar também em builds disparados como root.
 
 Uso:
   sudo scripts/attic-hook.sh install [--hook CAMINHO]
@@ -73,9 +81,30 @@ resolve_hook() {
   printf '%s\n' "$resolved"
 }
 
+queue_home() {
+  local user="${SUDO_USER:-${USER:-}}"
+
+  if [ -z "$user" ] || [ "$user" = "root" ]; then
+    user="$(logname 2>/dev/null || true)"
+  fi
+
+  [ -n "$user" ] || die "não foi possível identificar o usuário dono da fila"
+
+  getent passwd "$user" | cut -d: -f6
+}
+
+resolve_netrc() {
+  printf '%s\n' "$(queue_home)/.config/nix/netrc"
+}
+
 effective_hook() {
   "$(nix_bin)" config show --store daemon 2>/dev/null |
     sed -n 's/^post-build-hook = //p'
+}
+
+effective_netrc() {
+  "$(nix_bin)" config show --store daemon 2>/dev/null |
+    sed -n 's/^netrc-file = //p'
 }
 
 wait_daemon() {
@@ -94,20 +123,39 @@ restart_daemon() {
   wait_daemon
 }
 
-set_conf_hook() {
-  local hook="$1"
+set_conf() {
   local backup
+  local key_pattern=""
   local tmp
+  local key
+  local value
+  local keys=()
+  local values=()
+
+  while [ "$#" -ge 2 ]; do
+    keys+=("$1")
+    values+=("$2")
+    key_pattern="${key_pattern:+$key_pattern|}${1//./\\.}"
+    shift 2
+  done
+
+  [ "${#keys[@]}" -gt 0 ] || die "set_conf sem pares chave/valor"
 
   backup="$CONF.bak.$(date +%Y%m%d-%H%M%S)"
   cp -a "$CONF" "$backup"
 
   tmp="$(mktemp)"
-  grep -vE '^[[:space:]]*post-build-hook[[:space:]]*=' "$CONF" > "$tmp" || true
+  grep -vE "^[[:space:]]*(${key_pattern})[[:space:]]*=" "$CONF" > "$tmp" || true
 
-  if [ -n "$hook" ]; then
-    printf 'post-build-hook = %s\n' "$hook" >> "$tmp"
-  fi
+  local i
+  for i in "${!keys[@]}"; do
+    value="${values[$i]}"
+    key="${keys[$i]}"
+
+    if [ -n "$value" ]; then
+      printf '%s = %s\n' "$key" "$value" >> "$tmp"
+    fi
+  done
 
   install -m 0644 -o root -g root "$tmp" "$CONF"
   rm -f "$tmp"
@@ -117,6 +165,7 @@ set_conf_hook() {
 
 cmd_install() {
   local hook=""
+  local netrc
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -146,7 +195,15 @@ cmd_install() {
   ln -sfn "$hook" "$GROOT"
   log "GC root: $GROOT -> $hook"
 
-  set_conf_hook "$hook"
+  netrc="$(resolve_netrc)"
+
+  if [ -f "$netrc" ]; then
+    set_conf "post-build-hook" "$hook" "netrc-file" "$netrc"
+  else
+    log "aviso: $netrc não existe; o daemon não terá credencial de pull até o onboarding"
+    set_conf "post-build-hook" "$hook"
+  fi
+
   restart_daemon
 
   local current
@@ -156,20 +213,40 @@ cmd_install() {
     die "configuração efetiva inesperada: '$current'"
   fi
 
+  if [ -n "$netrc" ]; then
+    local current_netrc
+    current_netrc="$(effective_netrc)"
+
+    if [ "$current_netrc" != "$netrc" ]; then
+      die "netrc-file efetivo inesperado: '$current_netrc'"
+    fi
+  fi
+
   log "post-build-hook ativo: $current"
 }
 
 cmd_status() {
   local current
+  local netrc
   current="$(effective_hook)"
+  netrc="$(effective_netrc)"
 
   echo "post-build-hook efetivo: ${current:-<vazio>}"
+  echo "netrc-file efetivo:       ${netrc:-<vazio>}"
   echo "GC root esperada:         $GROOT"
 
   if [ -L "$GROOT" ]; then
     echo "GC root atual:            $(readlink -f "$GROOT")"
   else
     echo "GC root atual:            <ausente>"
+  fi
+
+  if [ -z "$netrc" ]; then
+    echo "pull do daemon:           sem credencial (cache privada exige token)"
+  elif [ ! -f "$netrc" ]; then
+    echo "pull do daemon:           ATENÇÃO, $netrc não existe"
+  else
+    echo "pull do daemon:           credencial em $netrc"
   fi
 
   if [ -z "$current" ]; then
@@ -206,7 +283,16 @@ cmd_test() {
 }
 
 cmd_remove() {
-  set_conf_hook ""
+  local netrc
+  netrc="$(effective_netrc)"
+
+  # Só remove a credencial que este script instalou.
+  if [ -n "$netrc" ] && [ "$netrc" = "$(resolve_netrc)" ]; then
+    set_conf "post-build-hook" "" "netrc-file" ""
+  else
+    set_conf "post-build-hook" ""
+  fi
+
   rm -f "$GROOT"
   restart_daemon
 

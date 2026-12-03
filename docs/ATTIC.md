@@ -28,7 +28,7 @@ build local
                  └─► attic-push-enqueue  (queue + GC root)
                         └─► attic-push-worker (systemd --user)
                                └─► attic push attic:homelab <path>
-                                      └─► filtro upstream (cache.nixos.org)
+                                      └─► filtro upstream (cache.nixos.org, nix-community)
 ```
 
 O `post-build-hook` só roda para builds locais (não para substitutos), é
@@ -53,19 +53,20 @@ homelab:j4Isq2m7uXSwLr0hZon1uFg7yml10VDXsyEsji735H0=
 Se a cache for recriada, **atualize essa chave nos dois módulos**; caso
 contrário todo download do cache falha na verificação de assinatura.
 
-> [!warning] Cache privada e autenticação do pull
-> Testado em 02/12/2026: o pull **funciona** em `nitro` (HM standalone) e
-> `rocinante` (NixOS) com a cache privada. O daemon baixa do cache porque o
-> usuário tem `netrc-file` em `~/.config/nix/nix.conf` (o módulo HM define) e é
-> `trusted-user`; o daemon (root) lê o netrc `600` do usuário.
+> [!note] Cache privada e autenticação do pull
+> A cache é privada: ler exige token. Quem baixa é o daemon (root), que usa o
+> `netrc-file` do `nix.conf` — o arquivo é `600` e pertence ao usuário, mas o
+> root consegue lê-lo. Cada contexto usa um `nix.conf` diferente:
 >
-> A exceção são builds disparados **como root** (ex.: `sudo nixos-rebuild
-> switch`): o cliente root não usa o netrc do usuário, recebe `401` e constrói
-> localmente. Para cobrir esse caso, escolha um:
+> | Contexto | Credencial |
+> |---|---|
+> | build do usuário (HM ou NixOS) | `~/.config/nix/nix.conf` do usuário (definido pelo módulo HM) |
+> | `sudo nixos-rebuild switch` | `/etc/nix/nix.conf`; o módulo NixOS aponta para o mesmo `~/.config/nix/netrc` |
+> | HM standalone com `sudo` | `/etc/nix/nix.conf`; `scripts/attic-hook.sh install` aponta para o mesmo netrc |
 >
-> 1. cache pública — `attic cache configure --public attic:homelab`; ou
-> 2. credencial de sistema — `/etc/nix/netrc` (`600`, root) e
->    `netrc-file = /etc/nix/netrc` no `/etc/nix/nix.conf`.
+> Não é preciso tornar a cache pública nem duplicar o token. Se o arquivo ainda
+> não existir (máquina sem onboarding), o Nix apenas segue sem credencial,
+> recebe `401` e compila local.
 
 ## Servidor (rebuild do zero)
 
@@ -87,75 +88,162 @@ Passo a passo completo: `services/attic/README.md` (seções 4, 7 e 9) e a nota
 `Attic — Servidor (Rebuild com Podman Compose)` no Obsidian.
 
 Verificado em 02/12/2026: containers `healthy`, `attic-server 0.1.0`, cache
-`attic:homelab` (prioridade 41, upstream `cache.nixos.org-1`), push do nitro e
-do rocinante publicados (fila zerada) e pull do daemon funcionando nas duas
-máquinas. **Exceção**: builds disparados como root (`sudo nixos-rebuild`) não
-usam o netrc do usuário — ver o aviso acima.
+`attic:homelab` (prioridade 41, upstream `cache.nixos.org-1` e
+`nix-community.cachix.org-1`), push do nitro e do rocinante publicados (fila
+zerada) e pull do daemon funcionando nas duas máquinas — inclusive de caminhos
+semeados manualmente.
 
-## Push em máquina nova (Home Manager standalone)
+## Tutorial: adicionar uma máquina nova
 
-Pré-requisitos: a máquina usa este repositório e tem `attic-client`.
+Vale para **Home Manager standalone** e **NixOS** — muda só o passo do switch.
+Pré-requisitos:
 
-1. **No servidor**, crie um token para a máquina (o token é secreto):
+- a máquina já está registrada no repositório (`hosts.nix`) e faz `switch`
+  normalmente — ver [GUIA-RAPIDO.md](GUIA-RAPIDO.md#10-criar-uma-máquina-nova);
+- a máquina tem `attic-client` (vem do módulo `attic-push`).
 
-   ```bash
-   sudo podman exec attic atticadm \
-     -f /etc/attic/server.toml \
-     make-token \
-     --sub "<host>" \
-     --validity "1y" \
-     --pull "homelab" \
-     --push "homelab"
-   ```
+### O que é criado para cada máquina
 
-2. **No host**, grave o token no netrc (modo `600`), no mesmo formato do netrc
-   atual:
+| Item | Escopo | Onde vive | Como surge |
+|---|---|---|---|
+| **token JWT** (a "chave" da máquina) | um por máquina | `~/.config/attic/config.toml` + `~/.config/nix/netrc` | `atticadm make-token` no servidor |
+| chave de assinatura dos NARs | **global** | banco (`cache.keypair`) | automática com a cache |
+| chave pública `homelab:…=` | **global** | `trusted-public-keys` nos módulos | copiada do `attic cache info` |
 
-   ```bash
-   install -m 600 /dev/null ~/.config/nix/netrc
-   ```
+Ou seja: ao adicionar um host você cria **um token** para ele. As chaves de
+assinatura são da cache e **nunca** são geradas por máquina.
 
-   ```text
-   machine 10.10.10.66
-     login <token>
-     password <token>
-   ```
+### 1. Criar o token no servidor
 
-3. **No host**, cadastre o servidor e o alias no cliente Attic
-   (`~/.config/attic/config.toml`), com o mesmo token:
+O script imprime o comando com o host preenchido:
 
-   ```toml
-   [servers.attic]
-   endpoint = "http://10.10.10.66:4561/"
+```bash
+./scripts/attic-onboard.sh server-cmd anubis
+```
 
-   [caches.attic:homelab]
-   server = "attic"
-   token = "<token>"
-   ```
+Ou, direto do `almadocker` (`ssh alma-root`):
 
-   O alias `attic:homelab` é o padrão usado pelo worker (`ATTIC_PUSH_CACHE`).
+```bash
+podman exec attic atticadm -f /etc/attic/server.toml make-token \
+  --sub anubis \
+  --validity 1y \
+  --pull homelab \
+  --push homelab
+```
 
-4. **No host**, aplique o Home Manager e instale o hook do daemon:
+| Flag | Por quê |
+|---|---|
+| `--sub <host>` | nome da máquina (use o mesmo de `hosts.nix`); aparece na auditoria do servidor |
+| `--validity 1y` | renovação anual; use `30d` para tokens temporários |
+| `--pull homelab` | ler do cache (substituter) |
+| `--push homelab` | publicar builds locais |
+| `--delete` / `--configure-cache` | **não** dê a máquinas; são permissões de administração |
 
-   ```bash
-   home-manager switch --flake .#juca@<host>
-   sudo ./scripts/attic-hook.sh install
-   sudo ./scripts/attic-hook.sh test
-   ```
+A saída é uma linha só, começando com `eyJ`. Ela **é** o segredo: não cole em
+nota, chat, commit ou histórico do shell.
 
-   O `install` aponta o `post-build-hook` para um caminho imutável do Nix Store
-   e cria a GC root `/nix/var/nix/gcroots/attic-push-hook`. Rode de novo depois
-   de cada switch que reconstrua o pacote `attic-push`.
+Se a máquina nova tiver SSH para o servidor, gere o token direto nela para ele
+não tocar em disco intermediário:
 
-5. **Valide** com uma build local e acompanhe a fila:
+```bash
+ssh alma-root 'podman exec attic atticadm -f /etc/attic/server.toml \
+  make-token --sub anubis --validity 1y --pull homelab --push homelab' \
+  > /tmp/token-anubis.txt
+chmod 600 /tmp/token-anubis.txt
+```
 
-   ```bash
-   nix build .#attic-push --rebuild
-   journalctl --user -u attic-push -f
-   ```
+### 2. Gravar o token na máquina
 
-O enfileiramento automático da geração do Home Manager só acontece onde
-`~/.config/attic/config.toml` existe; nos demais hosts a fila fica vazia.
+```bash
+scripts/attic-onboard.sh install < /tmp/token-anubis.txt
+shred -u /tmp/token-anubis.txt
+```
+
+O script confere o token no servidor **antes** de gravar (mostra o `sub`),
+guarda backup dos arquivos anteriores e cria:
+
+| Arquivo | Conteúdo | Modo |
+|---|---|---|
+| `~/.config/attic/config.toml` | `default-server = "attic"` + `[servers.attic]` com `endpoint` e `token` | `600` |
+| `~/.config/nix/netrc` | `machine 10.10.10.66` + `password <token>` | `600` |
+
+Conteúdo esperado (troque `<JWT>` pelo token):
+
+```toml
+# ~/.config/attic/config.toml
+default-server = "attic"
+
+[servers.attic]
+endpoint = "http://10.10.10.66:4561"
+token = "<JWT>"
+```
+
+```text
+# ~/.config/nix/netrc
+machine 10.10.10.66
+  password <JWT>
+```
+
+Para conferir tudo de uma vez:
+
+```bash
+scripts/attic-onboard.sh check
+```
+
+### 3. Aplicar e verificar
+
+| Tipo | Comando |
+|---|---|
+| HM standalone | `home-manager switch --flake .#juca@anubis` e depois `sudo ./scripts/attic-hook.sh install` |
+| NixOS | `sudo nixos-rebuild switch --flake .#anubis` |
+
+No standalone, rode `attic-hook.sh install` de novo depois de cada switch que
+reconstrua o pacote `attic-push` (o caminho no Nix Store muda). O `status` mostra
+hook, `netrc-file` e se o pull do daemon tem credencial.
+
+Valide o fluxo com uma build local:
+
+```bash
+nix build .#attic-push --rebuild
+journalctl --user -u attic-push -f
+```
+
+E, de **outra** máquina, confirme que o caminho publicado é baixado:
+
+```bash
+nix path-info --store http://10.10.10.66:4561/homelab \
+  --option narinfo-cache-negative-ttl 0 /nix/store/<path>
+```
+
+### 4. Renovar e revogar
+
+- **Renovar**: gere outro token para o mesmo `--sub` e rode
+  `scripts/attic-onboard.sh install` de novo (sobrescreve com backup).
+- **Revogar um token**: JWT é stateless — não existe revogação individual. Para
+  cortar todos de uma vez, troque o segredo `ATTIC_SERVER_TOKEN_RS256_SECRET`
+  (arquivos `attic-rs256-*.pem`/`.b64` no servidor) e reinicie o container; todos
+  os hosts precisam receber tokens novos. Isso **não** muda a chave pública dos
+  NARs. Passo a passo em `services/attic/README.md` (rotação RS256).
+- **Rotacionar a chave de assinatura dos NARs**
+  (`attic cache configure --regenerate-keypair`) é outra coisa: muda a chave
+  pública e exige atualizar `trusted-public-keys` nos dois módulos **e** em todos
+  os clientes antes de qualquer pull.
+
+### 5. Erros comuns ao adicionar um host
+
+| Sintoma | Causa provável |
+|---|---|
+| `install` recusa o token | expirado, sem `--pull homelab` ou endpoint inacessível |
+| `401` depois de gravar | relógio da máquina fora de hora (claim `nbf`), ou netrc sem `machine 10.10.10.66` |
+| Build não aparece na fila | `~/.config/attic/config.toml` ausente (o hook ignora) ou build veio de substituto |
+| `cache info` funciona, `nix build` não baixa | cache privada sem `netrc-file` no `nix.conf` do contexto (usuário × root) |
+| Fila com item eterno em `processing` | token inválido ou rede; veja `journalctl --user -u attic-push` |
+
+> [!important] Host sem token não enfileira
+> O hook do daemon e o hook de activation do Home Manager só enfileiram quando
+> `~/.config/attic/config.toml` existe. Sem isso o worker falharia em toda
+> tentativa e a entrada ficaria presa em `processing`, segurando uma GC root e
+> impedindo o GC de apagar o caminho.
 
 ## Push em NixOS
 
@@ -168,11 +256,17 @@ O enfileiramento automático da geração do Home Manager só acontece onde
   (`modules/home-manager/attic-push.nix`), no estado do usuário;
 - `users.users.<user>.linger = true` mantém o gerenciador de usuário ativo para
   o worker drenar a fila mesmo sem login;
+- `nix.settings.netrc-file` aponta para o netrc do usuário, para o cliente root
+  (`sudo nixos-rebuild switch`) conseguir baixar da cache privada;
 - uma regra `R /var/lib/attic-push` remove o estado root das versões antigas
   (libera as GC roots órfãs).
 
+Não existe hook de **activation** no NixOS: o `post-build-hook` já enfileira
+cada derivação construída localmente **durante** o build, antes da ativação.
+O que vem de substituto não precisa ser publicado.
+
 Ou seja: no NixOS basta o token estar no `~/.config/attic/config.toml` do
-usuário (mesmo passo a passo da seção anterior). Não existe token de root.
+usuário (mesmo passo a passo do tutorial acima). Não existe token de root.
 
 ## Operação
 
@@ -237,9 +331,16 @@ levou ~12 min, ~2,8 GB de RAM e publicou 715 objetos.
 ## Filtro upstream
 
 O worker usa o filtro padrão do Attic: caminhos assinados por uma chave
-upstream são ignorados. A cache `homelab` hoje considera só
-`cache.nixos.org-1`. Para também pular o que vem do `nix-community`, rode no
-servidor (token com `configure_cache`):
+upstream são ignorados no push. Em 02/12/2026 a cache `homelab` considera:
+
+```text
+cache.nixos.org-1
+nix-community.cachix.org-1
+```
+
+Para mudar, rode onde houver o cliente `attic` e um token com
+`--configure-cache` **e** `--configure-cache-retention` (o `cache configure`
+envia as duas configurações e o servidor exige as duas permissões):
 
 ```bash
 attic cache configure attic:homelab \
@@ -256,8 +357,11 @@ Estar em `substituters` no cliente **não** configura o filtro do servidor.
 - O daemon executa o hook como root. Nunca aponte `post-build-hook` para
   `~/.nix-profile/bin/...`; use `scripts/attic-hook.sh`, que usa um caminho
   imutável do Nix Store protegido por GC root.
-- O hook reduz privilégios com `setpriv` antes de tocar na fila; o daemon nunca
-  lê o token do Attic.
+- O hook reduz privilégios com `setpriv` antes de tocar na fila e **ignora
+  builds quando não há token** (`~/.config/attic/config.toml` ausente). Sem
+  isso a fila travaria e a GC root da entrada nunca seria liberada.
+- O token só é lido pelo daemon como credencial HTTP (`netrc-file`) durante o
+  pull; ele nunca é copiado para `/nix/store`, para a fila ou para logs.
 
 ## Solução de problemas
 
@@ -266,6 +370,8 @@ Estar em `substituters` no cliente **não** configura o filtro do servidor.
 | `401 Unauthorized` ao puxar/enviar | netrc ausente, token expirado ou alias errado |
 | `signature verification failed` ao puxar | chave pública desatualizada nos módulos |
 | Hook não dispara | `post-build-hook` vazio ou caminho antigo; rode `scripts/attic-hook.sh install` (fora do NixOS) |
+| Build não publica em máquina nova | sem token: o hook ignora e avisa `sem token`; rode o onboarding |
+| `sudo nixos-rebuild` compila tudo | `netrc-file` ausente no `/etc/nix/nix.conf` (o módulo NixOS aplica no switch) ou netrc sem token |
 | Fila não drena no NixOS sem login | confirme `users.users.<user>.linger = true` |
 | Disco cheio em `/var/lib/attic-push` | estado root de versões antigas; o módulo NixOS remove no próximo boot |
 | Worker sempre falhando | item preso em `processing` sem rede/token; veja `journalctl --user -u attic-push` |
@@ -278,5 +384,6 @@ nix build .#attic-push-tests
 ```
 
 Cobrem hook com múltiplos `OUT_PATHS`, filtro upstream ativo, falha preservando
-a fila, recuperação de `processing`, worker concorrente, entradas inválidas e
-cache vazio. Também rodam no `nix flake check`.
+a fila, recuperação de `processing`, worker concorrente, entradas inválidas,
+cache vazio e o hook do daemon ignorando hosts sem token. Também rodam no
+`nix flake check`.

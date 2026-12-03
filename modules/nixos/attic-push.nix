@@ -23,6 +23,13 @@ in
   # Captura as saídas construídas localmente (não roda para substitutos).
   nix.settings.post-build-hook = "${daemonHook}/bin/attic-push-hook-daemon";
 
+  # `sudo nixos-rebuild switch` executa o cliente como root, que não lê o
+  # netrc do usuário e recebia `401` no pull (compilando tudo de novo).
+  # Apontar o `netrc-file` de sistema para o mesmo arquivo resolve o caso sem
+  # duplicar o token nem tornar a cache pública. Se o arquivo ainda não
+  # existir, o Nix apenas segue sem credencial.
+  nix.settings.netrc-file = "${home}/.config/nix/netrc";
+
   # A fila é processada pelo serviço de usuário do Home Manager
   # (`modules/home-manager/attic-push.nix`). O linger mantém o gerenciador de
   # usuário ativo para o worker drenar a fila mesmo sem login.

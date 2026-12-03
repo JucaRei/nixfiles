@@ -145,11 +145,29 @@ runCommand "attic-push-tests"
     # ------------------------------------------------------------------
     echo "== hook do daemon usa o estado embutido =="
     rm -rf /tmp/attic-push-daemon-test
+    mkdir -p /tmp/attic-push-daemon-test/home/.config/attic
+    : > /tmp/attic-push-daemon-test/home/.config/attic/config.toml
 
     OUT_PATHS="$pathA" "$daemonHook/bin/attic-push-hook-daemon"
 
     [ -f "/tmp/attic-push-daemon-test/state/queue/$(basename "$pathA")" ] ||
       fail "hook do daemon deveria enfileirar no stateDir embutido"
+
+    # ------------------------------------------------------------------
+    echo "== hook do daemon não enfileira host sem token =="
+    rm -rf /tmp/attic-push-daemon-test
+    mkdir -p /tmp/attic-push-daemon-test/home
+
+    if ! OUT_PATHS="$pathA" "$daemonHook/bin/attic-push-hook-daemon" 2> "$TMPDIR/sem-token.log"; then
+      fail "hook do daemon não deve falhar quando o token não existe"
+    fi
+
+    grep -q "sem token" "$TMPDIR/sem-token.log" ||
+      fail "hook do daemon deveria avisar sobre o token ausente"
+    [ ! -e "/tmp/attic-push-daemon-test/state/queue/$(basename "$pathA")" ] ||
+      fail "hook do daemon não deveria enfileirar sem token"
+    [ ! -e "/tmp/attic-push-daemon-test/state/roots/$(basename "$pathA")" ] ||
+      fail "hook do daemon não deveria criar GC root sem token"
 
     rm -rf /tmp/attic-push-daemon-test
 
