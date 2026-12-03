@@ -53,16 +53,44 @@ homelab:j4Isq2m7uXSwLr0hZon1uFg7yml10VDXsyEsji735H0=
 Se a cache for recriada, **atualize essa chave nos dois módulos**; caso
 contrário todo download do cache falha na verificação de assinatura.
 
-> [!warning] Cache privada e download pelo daemon
-> Quem baixa os NARs é o **daemon**, não o cliente. O `netrc-file` do
-> `~/.config/nix/nix.conf` não é necessariamente usado por ele. Enquanto a cache
-> for privada, o daemon precisa de credenciais próprias (`/etc/nix/netrc`,
-> `600`, root) ou o pull falha com `401`. Para evitar isso em todas as máquinas,
-> torne a cache pública (push continua exigindo token):
+> [!warning] Cache privada e autenticação do pull
+> Testado em 02/12/2026: o pull **funciona** em `nitro` (HM standalone) e
+> `rocinante` (NixOS) com a cache privada. O daemon baixa do cache porque o
+> usuário tem `netrc-file` em `~/.config/nix/nix.conf` (o módulo HM define) e é
+> `trusted-user`; o daemon (root) lê o netrc `600` do usuário.
 >
-> ```bash
-> attic cache configure --public attic:homelab
-> ```
+> A exceção são builds disparados **como root** (ex.: `sudo nixos-rebuild
+> switch`): o cliente root não usa o netrc do usuário, recebe `401` e constrói
+> localmente. Para cobrir esse caso, escolha um:
+>
+> 1. cache pública — `attic cache configure --public attic:homelab`; ou
+> 2. credencial de sistema — `/etc/nix/netrc` (`600`, root) e
+>    `netrc-file = /etc/nix/netrc` no `/etc/nix/nix.conf`.
+
+## Servidor (rebuild do zero)
+
+O servidor **não** vive neste repositório: é uma stack Podman Compose em
+`services/attic/` do repositório `MyRepos/services`, rodando no LXC
+`almadocker` (AlmaLinux 9.9, `10.0.3.114`) do `transpeed-8k618-t`
+(`10.10.10.66`).
+
+| Item | Valor |
+|---|---|
+| Orquestração | Podman 5.8.2 + podman-compose 1.5.0 (rootful) |
+| Imagem | `ghcr.io/zhaofengli/attic:latest` (`aarch64`) |
+| Banco | PostgreSQL 17 Alpine (`attic-db`), dados em `./data/postgres` |
+| Storage | `/mnt/hd1/data/attic` (exFAT) → `/var/lib/attic` |
+| Porta | `4561` no LXC; DNAT no Transpeed via `lxc-portforward.service` |
+| Boot | `restart: unless-stopped` + `podman-restart.service` |
+
+Passo a passo completo: `services/attic/README.md` (seções 4, 7 e 9) e a nota
+`Attic — Servidor (Rebuild com Podman Compose)` no Obsidian.
+
+Verificado em 02/12/2026: containers `healthy`, `attic-server 0.1.0`, cache
+`attic:homelab` (prioridade 41, upstream `cache.nixos.org-1`), push do nitro e
+do rocinante publicados (fila zerada) e pull do daemon funcionando nas duas
+máquinas. **Exceção**: builds disparados como root (`sudo nixos-rebuild`) não
+usam o netrc do usuário — ver o aviso acima.
 
 ## Push em máquina nova (Home Manager standalone)
 
@@ -169,6 +197,42 @@ Estados da fila: `queue` (aguardando), `processing` (em andamento ou falhou) e
 `roots` (GC roots que impedem o GC de apagar antes do upload). Um item em
 `processing` é recuperado automaticamente na próxima execução; **não apague à
 mão**.
+
+### Semear o cache com o que já está construído
+
+O hook só enxerga builds **novos**. Para publicar o que foi compilado antes do
+hook existir (ex.: a geração atual de um host), enfileire o caminho:
+
+```bash
+export ATTIC_PUSH_STATE_DIR="$HOME/.local/state/attic-push"
+
+# /run/current-system é symlink: o enqueue exige o caminho real de /nix/store
+attic-push-enqueue "$(readlink -f /run/current-system)"
+
+# NixOS com useUserPackages: o perfil do usuário é outro closure
+attic-push-enqueue "$(readlink -e /etc/profiles/per-user/$USER)"
+```
+
+> [!note] Symlinks são ignorados
+> `attic-push-enqueue` só aceita caminhos que começam com `/nix/store/`.
+> Sempre passe `readlink -f`/`readlink -e`.
+
+O worker faz o resto: percorre o closure, pula o que tem assinatura de upstream
+e envia só o que é local. Em `rocinante` (2.901 paths no sistema) o processo
+levou ~12 min, ~2,8 GB de RAM e publicou 715 objetos.
+
+> [!warning] `nix path-info` mente por até 1 h
+> Se você consultou um caminho no cache **antes** de publicá-lo, o Nix guarda o
+> 404 em `narinfo-cache-negative-ttl` (padrão 1 h). Depois do push ele continua
+> dizendo "does not exist in the store". Confira com:
+>
+> ```bash
+> nix path-info --store http://10.10.10.66:4561/homelab \
+>   --option narinfo-cache-negative-ttl 0 /nix/store/<path>
+> ```
+>
+> `nix path-info /run/current-system` também não resolve o symlink contra um
+> store remoto — passe sempre o caminho real.
 
 ## Filtro upstream
 
