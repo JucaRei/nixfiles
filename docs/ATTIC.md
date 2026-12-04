@@ -12,12 +12,17 @@ usam a mesma fila no estado do usuário. No NixOS, o hook do daemon é definido
 pelo sistema; no standalone, por `scripts/attic-hook.sh`.
 
 O servidor roda em LXC com Podman Compose no `transpeed-8k618-t`. A cache é
-`attic:homelab` e o endpoint é `http://10.10.10.66:4561/homelab`.
+`attic:homelab` e é servida na LAN (`http://10.10.10.66:4561/homelab`) e
+publicamente (`https://attic.jucalab.duckdns.org/homelab`).
 
-> [!note] Publicação futura
-> O plano é expor o Attic em um subdomínio. Enquanto isso, o endpoint é o IP da
-> LAN. Ao trocar a URL, atualize `modules/home-manager/default.nix` e
-> `modules/nixos/default.nix` (substituter) e o alias do cliente Attic.
+> [!note] Endpoints: LAN + público (fallback)
+> O substituter lista a LAN **primeiro** (rápida em casa) e o público como
+> **fallback** (funciona fora de casa): `http://10.10.10.66:4561/homelab` e
+> `https://attic.jucalab.duckdns.org/homelab`. O público é servido por Nginx na
+> borda OCI → Rathole → `10.10.10.66:4561`. Ambos já estão em
+> `modules/home-manager/default.nix` e `modules/nixos/default.nix`
+> (substituter), no `scripts/attic-onboard.sh` (endpoint + netrc com os dois
+> hosts) e no alias do cliente Attic.
 
 ## Arquitetura do push
 
@@ -165,7 +170,7 @@ guarda backup dos arquivos anteriores e cria:
 | Arquivo | Conteúdo | Modo |
 |---|---|---|
 | `~/.config/attic/config.toml` | `default-server = "attic"` + `[servers.attic]` com `endpoint` e `token` | `600` |
-| `~/.config/nix/netrc` | `machine 10.10.10.66` + `password <token>` | `600` |
+| `~/.config/nix/netrc` | `machine 10.10.10.66` + `machine attic.jucalab.duckdns.org` (mesmo token nos dois) | `600` |
 
 Conteúdo esperado (troque `<JWT>` pelo token):
 
@@ -174,13 +179,16 @@ Conteúdo esperado (troque `<JWT>` pelo token):
 default-server = "attic"
 
 [servers.attic]
-endpoint = "http://10.10.10.66:4561"
+endpoint = "https://attic.jucalab.duckdns.org"
 token = "<JWT>"
 ```
 
 ```text
 # ~/.config/nix/netrc
 machine 10.10.10.66
+  password <JWT>
+
+machine attic.jucalab.duckdns.org
   password <JWT>
 ```
 
@@ -211,7 +219,7 @@ journalctl --user -u attic-push -f
 E, de **outra** máquina, confirme que o caminho publicado é baixado:
 
 ```bash
-nix path-info --store http://10.10.10.66:4561/homelab \
+nix path-info --store https://attic.jucalab.duckdns.org/homelab \
   --option narinfo-cache-negative-ttl 0 /nix/store/<path>
 ```
 
@@ -234,7 +242,7 @@ nix path-info --store http://10.10.10.66:4561/homelab \
 | Sintoma | Causa provável |
 |---|---|
 | `install` recusa o token | expirado, sem `--pull homelab` ou endpoint inacessível |
-| `401` depois de gravar | relógio da máquina fora de hora (claim `nbf`), ou netrc sem `machine 10.10.10.66` |
+| `401` depois de gravar | relógio da máquina fora de hora (claim `nbf`), ou netrc sem `machine 10.10.10.66`/`machine attic.jucalab.duckdns.org` |
 | Build não aparece na fila | `~/.config/attic/config.toml` ausente (o hook ignora) ou build veio de substituto |
 | `cache info` funciona, `nix build` não baixa | cache privada sem `netrc-file` no `nix.conf` do contexto (usuário × root) |
 | Fila com item eterno em `processing` | token inválido ou rede; veja `journalctl --user -u attic-push` |
@@ -321,7 +329,7 @@ levou ~12 min, ~2,8 GB de RAM e publicou 715 objetos.
 > dizendo "does not exist in the store". Confira com:
 >
 > ```bash
-> nix path-info --store http://10.10.10.66:4561/homelab \
+> nix path-info --store https://attic.jucalab.duckdns.org/homelab \
 >   --option narinfo-cache-negative-ttl 0 /nix/store/<path>
 > ```
 >

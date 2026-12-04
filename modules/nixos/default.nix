@@ -59,6 +59,7 @@ in
             "https://nix-community.cachix.org"
             "https://cache.nixos.org"
             "http://10.10.10.66:4561/homelab"
+            "https://attic.jucalab.duckdns.org/homelab"
           ];
           trusted-public-keys = [
             "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=" # nix-community cachix

@@ -18,8 +18,9 @@ readonly ATTIC_CONFIG="$CONFIG_HOME/attic/config.toml"
 readonly NETRC="$CONFIG_HOME/nix/netrc"
 readonly STATE_DIR="${ATTIC_PUSH_STATE_DIR:-$HOME/.local/state/attic-push}"
 readonly CACHE="attic:homelab"
-readonly ENDPOINT="http://10.10.10.66:4561"
-readonly SERVER_HOST="10.10.10.66"
+readonly ENDPOINT="https://attic.jucalab.duckdns.org"
+readonly NETRC_HOST="attic.jucalab.duckdns.org"
+readonly LAN_HOST="10.10.10.66"
 
 die() {
   echo "attic-onboard: $*" >&2
@@ -95,10 +96,17 @@ jwt_claim() {
 
 token_works() {
   local token="$1"
+  local base
 
-  curl -fsS -m 10 -o /dev/null \
-    -H "Authorization: Bearer $token" \
-    "$ENDPOINT/homelab/nix-cache-info"
+  for base in "$ENDPOINT" "http://$LAN_HOST:4561"; do
+    if curl -fsS -m 10 -o /dev/null \
+      -H "Authorization: Bearer $token" \
+      "$base/homelab/nix-cache-info"; then
+      return 0
+    fi
+  done
+
+  return 1
 }
 
 cmd_install() {
@@ -126,7 +134,7 @@ cmd_install() {
   sub="$(jwt_claim "$token" sub)"
 
   if ! token_works "$token"; then
-    die "o servidor recusou o token (validade, permissão 'pull' em homelab ou endpoint $ENDPOINT)"
+    die "o servidor recusou o token (validade, permissão 'pull' em homelab ou endpoints $ENDPOINT / http://$LAN_HOST:4561)"
   fi
 
   log "token aceito pelo servidor${sub:+ (sub: $sub)}"
@@ -141,7 +149,10 @@ endpoint = \"$ENDPOINT\"
 token = \"$token\"
 "
 
-  write_private "$NETRC" "machine $SERVER_HOST
+  write_private "$NETRC" "machine $LAN_HOST
+  password $token
+
+machine $NETRC_HOST
   password $token
 "
 

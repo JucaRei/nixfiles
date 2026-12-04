@@ -133,5 +133,6 @@ sudo nixos-rebuild switch --flake .#<host>           # NixOS
 - Gotcha de um host → `home-manager/hosts/<host>/AGENTS.md` ou `nixos/hosts/<host>/AGENTS.md`.
 - Gotcha de um módulo/ambiente → `modules/.../<modulo>/AGENTS.md` ou comentário no `.nix`.
 - Comandos e guia de instalação → `docs/INSTALACAO.md` e `docs/COMANDOS-NX.md`.
+- **Toda correção ou adição** → registrar nas notas (Obsidian) do host, módulo ou serviço mais próximo, explicando **o que faz** e **por quê** (sintoma → causa → correção → validação). Manter o repositório limpo: não criar seções/diários de operação nos READMEs; no repo ficam só código, config e a documentação essencial.
 
 Não adicionar changelog de decisões aqui. Links sempre **relativos** (nunca `file:///` ou caminhos absolutos).
