@@ -58,7 +58,7 @@ in
           substituters = [
             "https://nix-community.cachix.org"
             "https://cache.nixos.org"
-            "http://10.10.10.66:4561/homelab"
+            "http://attic.home.lan/homelab"
             "https://attic.jucalab.duckdns.org/homelab"
           ];
           trusted-public-keys = [

@@ -12,12 +12,12 @@ usam a mesma fila no estado do usuário. No NixOS, o hook do daemon é definido
 pelo sistema; no standalone, por `scripts/attic-hook.sh`.
 
 O servidor roda em LXC com Podman Compose no `transpeed-8k618-t`. A cache é
-`attic:homelab` e é servida na LAN (`http://10.10.10.66:4561/homelab`) e
+`attic:homelab` e é servida na LAN via Caddy (`http://attic.home.lan/homelab`) e
 publicamente (`https://attic.jucalab.duckdns.org/homelab`).
 
 > [!note] Endpoints: LAN + público (fallback)
 > O substituter lista a LAN **primeiro** (rápida em casa) e o público como
-> **fallback** (funciona fora de casa): `http://10.10.10.66:4561/homelab` e
+> **fallback** (funciona fora de casa): `http://attic.home.lan/homelab` e
 > `https://attic.jucalab.duckdns.org/homelab`. O público é servido por Nginx na
 > borda OCI → Rathole → `10.10.10.66:4561`. Ambos já estão em
 > `modules/home-manager/default.nix` e `modules/nixos/default.nix`
@@ -170,7 +170,7 @@ guarda backup dos arquivos anteriores e cria:
 | Arquivo | Conteúdo | Modo |
 |---|---|---|
 | `~/.config/attic/config.toml` | `default-server = "attic"` + `[servers.attic]` com `endpoint` e `token` | `600` |
-| `~/.config/nix/netrc` | `machine 10.10.10.66` + `machine attic.jucalab.duckdns.org` (mesmo token nos dois) | `600` |
+| `~/.config/nix/netrc` | `machine attic.home.lan` + `machine attic.jucalab.duckdns.org` (mesmo token nos dois) | `600` |
 
 Conteúdo esperado (troque `<JWT>` pelo token):
 
@@ -185,7 +185,7 @@ token = "<JWT>"
 
 ```text
 # ~/.config/nix/netrc
-machine 10.10.10.66
+machine attic.home.lan
   password <JWT>
 
 machine attic.jucalab.duckdns.org
@@ -242,7 +242,7 @@ nix path-info --store https://attic.jucalab.duckdns.org/homelab \
 | Sintoma | Causa provável |
 |---|---|
 | `install` recusa o token | expirado, sem `--pull homelab` ou endpoint inacessível |
-| `401` depois de gravar | relógio da máquina fora de hora (claim `nbf`), ou netrc sem `machine 10.10.10.66`/`machine attic.jucalab.duckdns.org` |
+| `401` depois de gravar | relógio da máquina fora de hora (claim `nbf`), ou netrc sem `machine attic.home.lan`/`machine attic.jucalab.duckdns.org` |
 | Build não aparece na fila | `~/.config/attic/config.toml` ausente (o hook ignora) ou build veio de substituto |
 | `cache info` funciona, `nix build` não baixa | cache privada sem `netrc-file` no `nix.conf` do contexto (usuário × root) |
 | Fila com item eterno em `processing` | token inválido ou rede; veja `journalctl --user -u attic-push` |

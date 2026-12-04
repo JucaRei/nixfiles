@@ -92,7 +92,7 @@ in
           substituters = [
             "https://cache.nixos.org/"
             "https://nix-community.cachix.org"
-            "http://10.10.10.66:4561/homelab"
+            "http://attic.home.lan/homelab"
             "https://attic.jucalab.duckdns.org/homelab"
           ];
 

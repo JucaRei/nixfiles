@@ -20,7 +20,8 @@ readonly STATE_DIR="${ATTIC_PUSH_STATE_DIR:-$HOME/.local/state/attic-push}"
 readonly CACHE="attic:homelab"
 readonly ENDPOINT="https://attic.jucalab.duckdns.org"
 readonly NETRC_HOST="attic.jucalab.duckdns.org"
-readonly LAN_HOST="10.10.10.66"
+readonly LAN_URL="http://attic.home.lan"
+readonly LAN_HOST="attic.home.lan"
 
 die() {
   echo "attic-onboard: $*" >&2
@@ -98,7 +99,7 @@ token_works() {
   local token="$1"
   local base
 
-  for base in "$ENDPOINT" "http://$LAN_HOST:4561"; do
+  for base in "$ENDPOINT" "$LAN_URL"; do
     if curl -fsS -m 10 -o /dev/null \
       -H "Authorization: Bearer $token" \
       "$base/homelab/nix-cache-info"; then
@@ -134,7 +135,7 @@ cmd_install() {
   sub="$(jwt_claim "$token" sub)"
 
   if ! token_works "$token"; then
-    die "o servidor recusou o token (validade, permissão 'pull' em homelab ou endpoints $ENDPOINT / http://$LAN_HOST:4561)"
+    die "o servidor recusou o token (validade, permissão 'pull' em homelab ou endpoints $ENDPOINT / $LAN_URL)"
   fi
 
   log "token aceito pelo servidor${sub:+ (sub: $sub)}"
