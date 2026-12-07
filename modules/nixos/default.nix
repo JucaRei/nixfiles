@@ -87,7 +87,8 @@ in
           min-free = 2048 * 1024 * 1024; # 2GiB
           max-free = 4096 * 1024 * 1024; # 4GiB
           log-lines = 25;
-          connect-timeout = 10;
+          connect-timeout = 3;
+          fallback = true;
         };
         channel.enable = false; # Opinionated: disable channels
         # Opinionated: make flake registry and nix path match flake inputs

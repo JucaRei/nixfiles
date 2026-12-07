@@ -106,6 +106,8 @@ in
 
           warn-dirty = false;
           auto-optimise-store = true;
+          connect-timeout = 3;
+          fallback = true;
         };
 
         nixPath = mkIf (!isNixOS) (mapAttrsToList (n: _: "${n}=flake:${n}") flakeInputs);
