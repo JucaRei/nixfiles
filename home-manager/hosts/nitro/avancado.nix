@@ -33,7 +33,10 @@
         };
 
         browsers = {
-          brave-origin.enable = true;
+          chromium = {
+            enable = true;
+            version = "brave-origin";
+          };
         };
       };
 

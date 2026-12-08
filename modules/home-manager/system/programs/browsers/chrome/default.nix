@@ -29,6 +29,7 @@ in
         "ungoogled-chromium"
         "google-chrome"
         "brave"
+        "brave-origin"
         "vivaldi"
         "edge"
       ] "brave" "Choose which chromium version you want.";
@@ -65,6 +66,8 @@ in
         # }
         else if cfg.version == "edge" then
           nixGLWrapper pkgs.microsoft-edge
+        else if cfg.version == "brave-origin" then
+          nixGLWrapper pkgs.brave-origin
         else
           nixGLWrapper pkgs.brave;
 
