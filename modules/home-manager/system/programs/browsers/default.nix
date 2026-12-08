@@ -62,6 +62,10 @@ let
       desktop = "brave-browser.desktop";
       bin = "brave";
     };
+    brave-origin = {
+      desktop = "brave-origin.desktop";
+      bin = "brave-origin";
+    };
     vivaldi = {
       desktop = "vivaldi-stable.desktop";
       bin = "vivaldi";

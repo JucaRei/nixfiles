@@ -31,6 +31,10 @@
             enableConfigurableSettings = false;
           };
         };
+
+        browsers = {
+          brave-origin.enable = true;
+        };
       };
 
       services = {
@@ -61,21 +65,23 @@
           };
         };
         podman = {
-          containers.ai-memory = {
-            image = "docker.io/akitaonrails/ai-memory:latest";
-            autoUpdate = "registry"; # Opcional: atualiza a imagem automaticamente se usar o timer do podman
-            ports = [ "127.0.0.1:49374:49374" ];
-            volumes = [
-              "${config.home.homeDirectory}/.local/share/akita-ai-memory:/data:Z"
-            ];
-            environment = {
-              AI_MEMORY_BIND = "0.0.0.0:49374";
-              AI_MEMORY_DATA_DIR = "/data";
-              AI_MEMORY_ALLOWED_HOSTS = "localhost,127.0.0.1,::1,host.containers.internal";
+          containers = {
+            ai-memory = {
+              image = "docker.io/akitaonrails/ai-memory:latest";
+              autoUpdate = "registry"; # Opcional: atualiza a imagem automaticamente se usar o timer do podman
+              ports = [ "127.0.0.1:49374:49374" ];
+              volumes = [
+                "${config.home.homeDirectory}/.local/share/akita-ai-memory:/data:Z"
+              ];
+              environment = {
+                AI_MEMORY_BIND = "0.0.0.0:49374";
+                AI_MEMORY_DATA_DIR = "/data";
+                AI_MEMORY_ALLOWED_HOSTS = "localhost,127.0.0.1,::1,host.containers.internal";
+              };
+              extraPodmanArgs = [
+                "--userns=keep-id"
+              ];
             };
-            extraPodmanArgs = [
-              "--userns=keep-id"
-            ];
           };
         };
       };
