@@ -33,29 +33,49 @@
         };
       };
 
-      services.flatpak = {
-        enable = true;
-        packages = [
-          (
-            let
-              sha256 = "b0df008a450c061b2a92dd96087b7827792c08d5d015e6cf47b73eebb737482e";
-            in
-            {
-              appId = "io.github.karem505.whatRust";
-              inherit sha256;
-              bundle = "${pkgs.fetchurl {
-                url = "https://github.com/karem505/whatRust/releases/download/v0.6.16/whatRust_x86_64.flatpak";
+      services = {
+        flatpak = {
+          enable = true;
+          packages = [
+            (
+              let
+                sha256 = "b0df008a450c061b2a92dd96087b7827792c08d5d015e6cf47b73eebb737482e";
+              in
+              {
+                appId = "io.github.karem505.whatRust";
                 inherit sha256;
-              }}";
-            }
-          )
-          "com.mikrotik.WinBox"
-        ];
-        overrides = {
-          "io.github.karem505.whatRust" = {
-            Environment = {
-              WEBKIT_DISABLE_DMABUF_RENDERER = "1";
+                bundle = "${pkgs.fetchurl {
+                  url = "https://github.com/karem505/whatRust/releases/download/v0.6.16/whatRust_x86_64.flatpak";
+                  inherit sha256;
+                }}";
+              }
+            )
+            "com.mikrotik.WinBox"
+          ];
+          overrides = {
+            "io.github.karem505.whatRust" = {
+              Environment = {
+                WEBKIT_DISABLE_DMABUF_RENDERER = "1";
+              };
             };
+          };
+        };
+        podman = {
+          containers.ai-memory = {
+            image = "docker.io/akitaonrails/ai-memory:latest";
+            autoUpdate = "registry"; # Opcional: atualiza a imagem automaticamente se usar o timer do podman
+            ports = [ "127.0.0.1:49374:49374" ];
+            volumes = [
+              "${config.home.homeDirectory}/.local/share/akita-ai-memory:/data:Z"
+            ];
+            environment = {
+              AI_MEMORY_BIND = "0.0.0.0:49374";
+              AI_MEMORY_DATA_DIR = "/data";
+              AI_MEMORY_ALLOWED_HOSTS = "localhost,127.0.0.1,::1,host.containers.internal";
+            };
+            extraPodmanArgs = [
+              "--userns=keep-id"
+            ];
           };
         };
       };
