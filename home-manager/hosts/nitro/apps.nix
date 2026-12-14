@@ -13,6 +13,7 @@
       "intel-media-driver"
       "scrcpy"
       "solaar"
+      "sshfs"
     ];
 
     gui = [
