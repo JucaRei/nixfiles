@@ -87,6 +87,11 @@
             };
           };
         };
+        gdrive = {
+          enable = true;
+          remoteName = "googledrive";
+          mountPoint = "${config.home.homeDirectory}/gdrive";
+        };
       };
     };
 
