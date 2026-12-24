@@ -67,26 +67,6 @@
             };
           };
         };
-        podman = {
-          containers = {
-            ai-memory = {
-              image = "docker.io/akitaonrails/ai-memory:latest";
-              autoUpdate = "registry"; # Opcional: atualiza a imagem automaticamente se usar o timer do podman
-              ports = [ "127.0.0.1:49374:49374" ];
-              volumes = [
-                "${config.home.homeDirectory}/.local/share/akita-ai-memory:/data:Z"
-              ];
-              environment = {
-                AI_MEMORY_BIND = "0.0.0.0:49374";
-                AI_MEMORY_DATA_DIR = "/data";
-                AI_MEMORY_ALLOWED_HOSTS = "localhost,127.0.0.1,::1,host.containers.internal";
-              };
-              extraPodmanArgs = [
-                "--userns=keep-id"
-              ];
-            };
-          };
-        };
         gdrive = {
           enable = true;
           remoteName = "googledrive";
@@ -144,6 +124,8 @@
       ];
 
       sessionVariables = {
+        AI_MEMORY_DATA_DIR = "${config.home.homeDirectory}/.local/share/akita-ai-memory";
+        AI_MEMORY_SERVER_URL = "http://127.0.0.1:49375";
         NIX_REMOTE = "daemon";
         LC_ALL = "";
         LIBVA_DRIVER_NAME = "iHD";
@@ -157,6 +139,48 @@
       layout-icon-0 = "us;INTL";
       layout-icon-1 = "br;ABNT2";
       label-layout = "%icon%";
+    };
+
+    # ai-memory (Akita on Rails): porta 49375 no host porque o serviço de
+    # background do OpenCode Desktop ocupa 127.0.0.1:49374. Gerenciado como
+    # serviço systemd próprio (e não via services.podman.containers/Quadlet),
+    # pois o Quadlet usa --rm e ExecStop=podman rm, removendo o container ao
+    # parar; aqui o container permanece em podman ps -a e podman start funciona.
+    systemd.user.services.podman-ai-memory = {
+      Unit = {
+        Description = "ai-memory (Akita on Rails) - memória de longo prazo para agentes de IA";
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = lib.escapeShellArgs [
+          "${config.system.services.podman.package}/bin/podman"
+          "run"
+          "--name"
+          "ai-memory"
+          "--replace"
+          "--detach"
+          "--restart=unless-stopped"
+          "--userns=keep-id"
+          "--publish"
+          "127.0.0.1:49375:49374"
+          "--volume"
+          "${config.home.homeDirectory}/.local/share/akita-ai-memory:/data:Z"
+          "--env"
+          "AI_MEMORY_BIND=0.0.0.0:49374"
+          "--env"
+          "AI_MEMORY_DATA_DIR=/data"
+          "--env"
+          "AI_MEMORY_ALLOWED_HOSTS=localhost,127.0.0.1,::1,host.containers.internal"
+          "--label"
+          "io.containers.autoupdate=registry"
+          "docker.io/akitaonrails/ai-memory:latest"
+        ];
+        ExecStop = "-${config.system.services.podman.package}/bin/podman stop --time 30 ai-memory";
+      };
+      Install = {
+        WantedBy = [ "default.target" ];
+      };
     };
 
     systemd.user.services.solaar = {
