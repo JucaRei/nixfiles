@@ -156,7 +156,6 @@ in
 
         # Outros gestos de 3 dedos
         gesture swipe up 3 ${pkgs.rofi}/bin/rofi -show drun
-        gesture swipe down 3 ${pkgs.bspwm}/bin/bspc node -c
       '';
     };
 
