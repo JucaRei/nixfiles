@@ -5,20 +5,20 @@
 }:
 buildGoModule rec {
   pname = "ladder";
-  version = "0.0.21";
+  version = "0.0.23";
 
   src = fetchFromGitHub {
     owner = "kubero-dev";
     repo = "ladder";
     rev = "v${version}";
-    hash = "sha256-9KL9ghQFyU+8UyPVAfrf/9J24OUDyiUXVXaSqZ8P3/o=";
+    hash = "sha256-p0RV0G341GgsBG5ubS22oS7N1d28D4rY9AmfKYQCR8s=";
   };
 
   postPatch = ''
     echo "v${version}" >handlers/VERSION
   '';
 
-  vendorHash = "sha256-LnbmWpKJo7USTcl5RQknw3nGe4YZ7iNWnl/dtT43afk=";
+  vendorHash = "sha256-Te4zk62svZSNHzgcvD6wkMT0BACcvlr2YKWQOHeHlr4=";
 
   ldflags = [
     "-s"

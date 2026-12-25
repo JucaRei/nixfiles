@@ -175,10 +175,10 @@ in
       '';
     });
 
-    # Noctalia (v5+): fallback unstable + wrapper com xdg-utils no PATH e auto-patch do plugin keymap
+    # Noctalia (v5+): usa versão mais recente do unstable (com fallback stable) + wrapper com xdg-utils e auto-patch do plugin keymap
     noctalia =
       let
-        baseNoctalia = prev.noctalia or final.unstable.noctalia;
+        baseNoctalia = final.unstable.noctalia or prev.noctalia;
         keymapPatch = ./patches/noctalia-keymap-performance.patch;
       in
       final.symlinkJoin {

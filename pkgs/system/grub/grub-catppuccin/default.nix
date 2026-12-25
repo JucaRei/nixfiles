@@ -4,8 +4,8 @@ pkgs.stdenv.mkDerivation {
   src = pkgs.fetchFromGitHub {
     owner = "catppuccin";
     repo = "grub";
-    rev = "803c5df0e83aba61668777bb96d90ab8f6847106";
-    hash = "sha256-/bSolCta8GCZ4lP0u5NVqYQ9Y3ZooYCNdTwORNvR7M0=";
+    rev = "0a37ab19f654e77129b409fed371891c01ffd0b9";
+    hash = "sha256-jgM22pvCQvb0bjQQXoiqGMgScR9AgCK3OfDF5Ud+/mk=";
   };
   installPhase = ''
     mkdir -p $out/

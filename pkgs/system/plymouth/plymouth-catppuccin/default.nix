@@ -5,13 +5,13 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "catppuccin-plymouth";
-  version = "unstable-2022-12-10";
+  version = "unstable-2026-04-28";
 
   src = fetchFromGitHub {
     owner = "catppuccin";
     repo = "plymouth";
-    rev = "d4105cf336599653783c34c4a2d6ca8c93f9281c";
-    hash = "sha256-quBSH8hx3gD7y1JNWAKQdTk3CmO4t1kVo4cOGbeWlNE=";
+    rev = "198eba2071d80e4a23b8f51a5859e8f4acf8de6c";
+    hash = "sha256-2hGe8VOj1EhpwX51q8AcTfuVBByEHskBj89FX5YZqXc=";
   };
 
   dontConfigure = true;

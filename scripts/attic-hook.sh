@@ -6,25 +6,36 @@
 # ser imutável e pertencer ao Nix Store, e a closure precisa de uma GC root
 # própria para não ser coletada quando a geração do Home Manager mudar.
 #
+# Modelo do caminho estável (sem sudo recorrente):
+#   - O `/etc/nix/nix.conf` aponta UMA VEZ (sudo) para
+#     `/nix/var/nix/gcroots/per-user/<user>/attic-push-hook-daemon/bin/<hook>`.
+#   - Esse symlink é a GC root e o Home Manager o atualiza a cada switch
+#     (ativação `attic-push-gcroot` em `modules/home-manager/attic-push.nix`),
+#     apontando sempre para o pacote da geração atual — sem sudo.
+#   - Trade-off conhecido: com o symlink controlado pelo usuário, o usuário
+#     pode trocar qual binário do Store o daemon executa como root. Em
+#     máquinas onde o usuário já é admin (tem sudo), o risco não aumenta.
+#
 # Além do hook, `install` aponta `netrc-file` do daemon para
 # `~/.config/nix/netrc` (quando o arquivo existe). Assim o daemon — e builds
 # disparados como root — conseguem baixar da cache privada sem duplicar o
 # token. `remove` só desfaz o que este script instalou.
 #
 # Uso:
-#   sudo scripts/attic-hook.sh install [--hook CAMINHO]
-#   sudo scripts/attic-hook.sh status
+#   sudo scripts/attic-hook.sh install [--hook CAMINHO]   # 1ª vez / migração
+#   scripts/attic-hook.sh status                          # sem sudo
 #   sudo scripts/attic-hook.sh test
 #   sudo scripts/attic-hook.sh remove
 #
-# Rode `install` de novo depois de cada `home-manager switch` que reconstrua o
-# pacote attic-push (o caminho no Nix Store muda a cada rebuild).
+# Depois da instalação inicial, os switches do Home Manager mantêm a GC root
+# em dia automaticamente; não é preciso rodar `install` de novo.
 set -euo pipefail
 
 readonly CONF="/etc/nix/nix.conf"
-readonly GROOT="/nix/var/nix/gcroots/attic-push-hook"
 readonly UNIT="nix-daemon.service"
 readonly HOOK_NAME="attic-push-hook-daemon"
+# Raiz antiga (caminho no Store direto no nix.conf); removida na migração.
+readonly LEGACY_ROOT="/nix/var/nix/gcroots/attic-push-hook"
 
 die() {
   echo "attic-hook: $*" >&2
@@ -39,17 +50,15 @@ usage() {
   cat <<'EOF'
 Instala o post-build-hook do attic-push no daemon Nix/Lix (sistemas não-NixOS).
 
-Também aponta o `netrc-file` do daemon para o netrc do usuário, para o pull
-com a cache privada funcionar também em builds disparados como root.
+O /etc/nix/nix.conf aponta (uma única vez, com sudo) para um caminho ESTÁVEL
+em /nix/var/nix/gcroots/per-user/<user>/attic-push-hook-daemon. A partir daí,
+o Home Manager atualiza o alvo desse symlink a cada switch — sem sudo.
 
 Uso:
-  sudo scripts/attic-hook.sh install [--hook CAMINHO]
-  sudo scripts/attic-hook.sh status
+  sudo scripts/attic-hook.sh install [--hook CAMINHO]   # 1ª vez / migração
+  scripts/attic-hook.sh status                          # sem sudo
   sudo scripts/attic-hook.sh test
   sudo scripts/attic-hook.sh remove
-
-Rode `install` de novo depois de cada `home-manager switch` que reconstrua o
-pacote attic-push (o caminho no Nix Store muda a cada rebuild).
 EOF
 }
 
@@ -61,13 +70,29 @@ nix_bin() {
   command -v nix || die "comando 'nix' não encontrado no PATH"
 }
 
-resolve_hook() {
-  local user="${SUDO_USER:-}"
-  local home
-  local resolved=""
+queue_user() {
+  local user="${SUDO_USER:-${USER:-}}"
 
-  if [ -n "$user" ] && [ "$user" != "root" ]; then
-    home="$(getent passwd "$user" | cut -d: -f6)"
+  if [ -z "$user" ] || [ "$user" = "root" ]; then
+    user="$(logname 2>/dev/null || true)"
+  fi
+
+  [ -n "$user" ] || die "não foi possível identificar o usuário dono da fila"
+
+  printf '%s\n' "$user"
+}
+
+queue_home() {
+  getent passwd "$(queue_user)" | cut -d: -f6
+}
+
+resolve_hook() {
+  local user home resolved=""
+
+  user="$(queue_user)"
+
+  if [ -n "$user" ]; then
+    home="$(queue_home)"
 
     if [ -n "$home" ]; then
       resolved="$(readlink -f "$home/.nix-profile/bin/$HOOK_NAME" || true)"
@@ -81,16 +106,14 @@ resolve_hook() {
   printf '%s\n' "$resolved"
 }
 
-queue_home() {
-  local user="${SUDO_USER:-${USER:-}}"
+# GC root estável (symlink controlado pelo usuário) -> diretório do pacote.
+stable_root() {
+  printf '/nix/var/nix/gcroots/per-user/%s/attic-push-hook-daemon\n' "$(queue_user)"
+}
 
-  if [ -z "$user" ] || [ "$user" = "root" ]; then
-    user="$(logname 2>/dev/null || true)"
-  fi
-
-  [ -n "$user" ] || die "não foi possível identificar o usuário dono da fila"
-
-  getent passwd "$user" | cut -d: -f6
+# Caminho que vai no /etc/nix/nix.conf (estável; nunca muda).
+stable_hook() {
+  printf '%s/bin/%s\n' "$(stable_root)" "$HOOK_NAME"
 }
 
 resolve_netrc() {
@@ -166,6 +189,9 @@ set_conf() {
 cmd_install() {
   local hook=""
   local netrc
+  local user
+  local perdir
+  local stable
 
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -192,16 +218,33 @@ cmd_install() {
 
   [ -x "$hook" ] || die "hook não é executável: $hook"
 
-  ln -sfn "$hook" "$GROOT"
-  log "GC root: $GROOT -> $hook"
+  user="$(queue_user)"
+  perdir="/nix/var/nix/gcroots/per-user/$user"
+  stable="$(stable_hook)"
+
+  # O diretório per-user precisa pertencer ao usuário: é ele (via HM) quem
+  # atualiza a GC root nos switches seguintes.
+  if [ ! -d "$perdir" ]; then
+    install -d -m 0755 -o "$user" -g "$(id -gn "$user")" "$perdir" ||
+      die "não foi possível criar $perdir"
+  fi
+
+  # GC root estável -> diretório do pacote do hook da geração atual.
+  ln -sfn "$(dirname "$(dirname "$hook")")" "$(stable_root)"
+  log "GC root: $(stable_root) -> $(readlink "$(stable_root)")"
+
+  if [ -L "$LEGACY_ROOT" ]; then
+    rm -f "$LEGACY_ROOT"
+    log "raiz legada removida: $LEGACY_ROOT"
+  fi
 
   netrc="$(resolve_netrc)"
 
   if [ -f "$netrc" ]; then
-    set_conf "post-build-hook" "$hook" "netrc-file" "$netrc"
+    set_conf "post-build-hook" "$stable" "netrc-file" "$netrc"
   else
     log "aviso: $netrc não existe; o daemon não terá credencial de pull até o onboarding"
-    set_conf "post-build-hook" "$hook"
+    set_conf "post-build-hook" "$stable"
   fi
 
   restart_daemon
@@ -209,8 +252,8 @@ cmd_install() {
   local current
   current="$(effective_hook)"
 
-  if [ "$current" != "$hook" ]; then
-    die "configuração efetiva inesperada: '$current'"
+  if [ "$current" != "$stable" ]; then
+    die "configuração efetiva inesperada: '$current' (esperado '$stable')"
   fi
 
   if [ -n "$netrc" ]; then
@@ -222,48 +265,66 @@ cmd_install() {
     fi
   fi
 
-  log "post-build-hook ativo: $current"
+  log "post-build-hook ativo (estável): $current"
+  log "a partir de agora o Home Manager atualiza a GC root em cada switch — sem sudo"
 }
 
 cmd_status() {
   local current
   local netrc
+  local stable
+  local root_target=""
+  local profile_pkg=""
+  local rc=0
+
   current="$(effective_hook)"
   netrc="$(effective_netrc)"
+  stable="$(stable_hook)"
+
+  if [ -L "$(stable_root)" ]; then
+    root_target="$(readlink -f "$(stable_root)")"
+  fi
+
+  profile_pkg="$(dirname "$(dirname "$(resolve_hook 2>/dev/null || true)")")"
 
   echo "post-build-hook efetivo: ${current:-<vazio>}"
-  echo "netrc-file efetivo:       ${netrc:-<vazio>}"
-  echo "GC root esperada:         $GROOT"
+  echo "caminho estável:         $stable"
+  echo "netrc-file efetivo:      ${netrc:-<vazio>}"
+  echo "GC root:                 $(stable_root) -> ${root_target:-<ausente>}"
 
-  if [ -L "$GROOT" ]; then
-    echo "GC root atual:            $(readlink -f "$GROOT")"
+  if [ -z "$current" ]; then
+    echo "situação: hook desativado"
+    return 1
+  fi
+
+  if [ "$current" != "$stable" ]; then
+    echo "situação: ATENÇÃO, nix.conf aponta direto para o Store; rode 'sudo attic-hook.sh install' uma vez para migrar ao caminho estável"
+    rc=1
+  elif [ -z "$root_target" ]; then
+    echo "situação: ATENÇÃO, GC root ausente; rode 'sudo attic-hook.sh install' ou faça um switch do HM"
+    rc=1
+  elif [ "$root_target" != "$profile_pkg" ]; then
+    echo "situação: ATENÇÃO, GC root desatualizada ($root_target != $profile_pkg); faça um switch do HM ou rode 'sudo attic-hook.sh install'"
+    rc=1
   else
-    echo "GC root atual:            <ausente>"
+    echo "situação: hook ativo e GC root em dia (atualização automática pelo HM)"
   fi
 
   if [ -z "$netrc" ]; then
     echo "pull do daemon:           sem credencial (cache privada exige token)"
   elif [ ! -f "$netrc" ]; then
     echo "pull do daemon:           ATENÇÃO, $netrc não existe"
+    rc=1
   else
     echo "pull do daemon:           credencial em $netrc"
   fi
 
-  if [ -z "$current" ]; then
-    echo "situação: hook desativado"
-  elif [ ! -e "$current" ]; then
-    echo "situação: ATENÇÃO, o caminho configurado não existe mais"
-    return 1
-  elif [ -L "$GROOT" ] && [ "$(readlink -f "$GROOT")" != "$current" ]; then
-    echo "situação: ATENÇÃO, a GC root aponta para outro caminho"
-    return 1
-  else
-    echo "situação: hook ativo"
-  fi
+  return "$rc"
 }
 
 cmd_test() {
   local hook
+  local store_hook
   local output
 
   hook="$(effective_hook)"
@@ -271,15 +332,17 @@ cmd_test() {
   [ -n "$hook" ] || die "post-build-hook não está configurado; rode 'install' antes"
   [ -x "$hook" ] || die "hook não encontrado: $hook"
 
-  if ! output="$(OUT_PATHS="$hook" "$hook" 2>&1)"; then
+  store_hook="$(resolve_hook)"
+
+  if ! output="$(OUT_PATHS="$store_hook" "$hook" 2>&1)"; then
     die "hook falhou ao executar: $output"
   fi
 
-  if ! grep -qF -e "enfileirado: $hook" -e "já enfileirado: $hook" <<< "$output"; then
+  if ! grep -qF -e "enfileirado: $store_hook" -e "já enfileirado: $store_hook" <<< "$output"; then
     die "o hook não confirmou o enfileiramento: $output"
   fi
 
-  log "hook OK: $hook foi enfileirado como o dono da fila"
+  log "hook OK: $store_hook foi enfileirado como o dono da fila"
 }
 
 cmd_remove() {
@@ -293,7 +356,7 @@ cmd_remove() {
     set_conf "post-build-hook" ""
   fi
 
-  rm -f "$GROOT"
+  rm -f "$(stable_root)" "$LEGACY_ROOT"
   restart_daemon
 
   log "post-build-hook removido (efetivo: '$(effective_hook)')"

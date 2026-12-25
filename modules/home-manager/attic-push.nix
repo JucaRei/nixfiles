@@ -17,9 +17,11 @@ let
   # precise ler o token do Attic.
   #
   # Em NixOS, quem aponta o `post-build-hook` para este binário é o módulo
-  # `modules/nixos/attic-push.nix`. Em Home Manager standalone, instale com
-  # `sudo scripts/attic-hook.sh install` depois de cada mudança neste wrapper
-  # (o caminho no Nix Store muda a cada rebuild).
+  # `modules/nixos/attic-push.nix`. Em Home Manager standalone, o
+  # `sudo scripts/attic-hook.sh install` roda UMA VEZ (aponta o nix.conf para
+  # o caminho estável em /nix/var/nix/gcroots/per-user/<user>) e a ativação
+  # `attic-push-gcroot` abaixo mantém o alvo do symlink em dia a cada switch,
+  # sem sudo.
   daemonHook = pkgs.attic-push-daemon-hook.override {
     user = config.home.username;
     home = config.home.homeDirectory;
@@ -43,6 +45,20 @@ in
         $DRY_RUN_CMD env \
           ATTIC_PUSH_STATE_DIR="$HOME/.local/state/attic-push" \
           ${atticPush}/bin/attic-push-enqueue "$newGenPath" || true
+      fi
+    '';
+
+    # Mantém a GC root ESTÁVEL do hook do daemon em dia a cada switch, sem sudo.
+    # O /etc/nix/nix.conf aponta uma única vez (sudo, via scripts/attic-hook.sh
+    # install) para /nix/var/nix/gcroots/per-user/<user>/attic-push-hook-daemon;
+    # aqui só o alvo do symlink é atualizado para o pacote da geração atual.
+    home.activation.attic-push-gcroot = lib.hm.dag.entryAfter [ "attic-push-enqueue" ] ''
+      root="/nix/var/nix/gcroots/per-user/${config.home.username}/attic-push-hook-daemon"
+      if [ -d "$(dirname "$root")" ]; then
+        $DRY_RUN_CMD ln -sfn "${daemonHook}" "$root"
+      else
+        echo "attic-push: $(dirname "$root") não existe;" \
+          "rode 'sudo attic-hook.sh install' uma vez para criar (caminho estável)" >&2
       fi
     '';
 

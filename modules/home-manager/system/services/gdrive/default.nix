@@ -31,9 +31,12 @@ in
 
     mountPoint = lib.my.mkStr "${config.home.homeDirectory}/Drive" "Diretório local onde o Google Drive será montado.";
 
-    vfsCacheMode =
-      lib.my.mkEnum [ "off" "minimal" "writes" "full" ] "writes"
-        "Modo de cache VFS do rclone (writes é recomendado para uso como disco local).";
+    vfsCacheMode = lib.my.mkEnum [
+      "off"
+      "minimal"
+      "writes"
+      "full"
+    ] "writes" "Modo de cache VFS do rclone (writes é recomendado para uso como disco local).";
 
     vfsCacheMaxSize = lib.my.mkStr "5G" "Tamanho máximo do cache VFS em disco (ex.: 5G, 10G).";
 

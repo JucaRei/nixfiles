@@ -4,18 +4,19 @@
   makeWrapper,
   file,
   imagemagick,
-  fetchgit,
+  fetchFromGitHub,
 }:
 # based off derivation for lsix
 # https://github.com/NixOS/nixpkgs/blob/master/pkgs/tools/graphics/lsix/default.nix
-stdenvNoCC.mkDerivation rec {
-  name = "vt-view";
-  version = "2091123";
+stdenvNoCC.mkDerivation {
+  pname = "vt-view";
+  version = "unstable-2026-03-07";
 
-  src = fetchgit {
-    url = "https://github.com/hackerb9/vv.git";
-    rev = "20911233b940ebbf061894c2cef2e54b7763f7dd";
-    sha256 = "05mm6al5rxln6y5xyywm37rbb0ncgdvb1ghb97m46vfnszyd12h6";
+  src = fetchFromGitHub {
+    owner = "hackerb9";
+    repo = "vv";
+    rev = "74c0470a9177ee8cff627b50aa1af0d3163f53e3";
+    hash = "sha256-DXd+zCgvZqsBmK3D+EBD6tnvjsxy7DcejUeDDSwcSUI=";
   };
 
   nativeBuildInputs = [ makeWrapper ];

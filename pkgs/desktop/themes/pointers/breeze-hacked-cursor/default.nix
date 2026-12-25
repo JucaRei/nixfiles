@@ -12,13 +12,13 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "breeze-hacked-cursor";
-  version = "unstable-2023-07-11";
+  version = "unstable-2026-08-13";
 
   src = fetchFromGitHub {
     owner = "clayrisser";
     repo = "breeze-hacked-cursor-theme";
-    rev = "9108292b318939f0b0ba8adb761cc26e9c612326";
-    hash = "sha256-6I41RpsB5dJBO4kMAKNtfmrRzbinrK4eyO22+bTOW9s=";
+    rev = "900c93e87b909c99498d66a025223f098acfe799";
+    hash = "sha256-hseom+9MtZeZwAzcq1HASnMKUS3k2YBVF+/ZyTdU8NQ=";
   };
 
   nativeBuildInputs = [

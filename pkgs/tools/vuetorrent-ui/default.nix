@@ -7,12 +7,12 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "vuetorrent";
-  version = "2.12.0";
+  version = "2.40.0";
 
   src = fetchzip {
     name = "vuetorrent-${finalAttrs.version}.zip";
-    url = "https://github.com/WDaan/VueTorrent/releases/download/v${finalAttrs.version}/vuetorrent.zip";
-    sha256 = "sha256-JN9jbslu2B1h5WWtge2vR59ZGytRYuRP7njOBdu14Tk=";
+    url = "https://github.com/VueTorrent/VueTorrent/releases/download/v${finalAttrs.version}/vuetorrent.zip";
+    hash = "sha256-Bh8vry9Of0xGQT6IP64HKJHvBha7iMZBLJkldNREHzk=";
   };
 
   installPhase = ''

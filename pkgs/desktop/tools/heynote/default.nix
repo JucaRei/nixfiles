@@ -6,12 +6,12 @@
   writeScript,
 }:
 let
-  version = "2.1.1";
+  version = "2.9.1";
   pname = "heynote";
   src = fetchurl {
     name = "Heynote_${version}_x86_64.AppImage";
     url = "https://github.com/heyman/heynote/releases/download/v${version}/Heynote_${version}_x86_64.AppImage";
-    hash = "sha256-qiNQtCBERmGyJh9bRmOQEfkjYyZmPrAjAJl+839jO3M=";
+    hash = "sha256-37as29Jh5Xz3nEW5aryD52puqaCiAxlMBs+aRIZbbU8=";
   };
   appimageContents = appimageTools.extractType2 {
     inherit pname version src;

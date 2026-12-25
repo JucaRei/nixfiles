@@ -20,11 +20,11 @@
 
 stdenv.mkDerivation rec {
   pname = "mdhero";
-  version = "0.2.10";
+  version = "0.2.12";
 
   src = fetchurl {
     url = "https://github.com/vaibhav-kakde-in/mdhero/releases/download/v${version}/MDHero_${version}_amd64.deb";
-    sha256 = "f081fa3c1d242d6dab7e3785dfa8b2c0ef24ece7e42d7cf4fe7e75a320423084";
+    hash = "sha256-UHEdlEcjZ1ff4Bj3DG7FwQJ8WUuqcxN/O81h/VftzNw=";
   };
 
   nativeBuildInputs = [

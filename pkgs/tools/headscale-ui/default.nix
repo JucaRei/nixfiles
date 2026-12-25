@@ -6,12 +6,12 @@
 }:
 stdenv.mkDerivation rec {
   pname = "headscale-ui";
-  version = "2023.01.30-beta-1";
+  version = "2026.03.17";
 
   src = fetchurl {
     name = "${pname}-${version}.zip";
     url = "https://github.com/gurucomputing/${pname}/releases/download/${version}/headscale-ui.zip";
-    sha256 = "sha256-6SUgtSTFvJWNdsWz6AiOfUM9p33+8EhDwyqHX7O2+NQ=";
+    hash = "sha256-6Vnd6DVpIzqGQ5F+XFj1lrQzcJVWuG+emYxynQGmyyk=";
   };
 
   buildInputs = [ unzip ];

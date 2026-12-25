@@ -3,15 +3,17 @@
   stdenvNoCC,
   fetchzip,
 }:
-stdenvNoCC.mkDerivation rec {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "pragmasevka";
-  version = "1.6.4";
+  version = "1.7.0";
 
   src = fetchzip {
-    url = "https://github.com/shytikov/pragmasevka/releases/download/v${version}/Pragmasevka.zip";
+    url = "https://github.com/shytikov/pragmasevka/releases/download/v${finalAttrs.version}/Pragmasevka.zip";
     stripRoot = false;
-    hash = "sha256-9ZBozMYjNy/9IO+2Rl6SQC9h+aLBYfG7K4q6GKIOKeo=";
+    hash = "sha256-tTzQVFyVHVeuMknly77YqzWlvLNYtgrpIoJN1sBEcJ0=";
   };
+
+  dontBuild = true;
 
   installPhase = ''
     runHook preInstall
@@ -28,4 +30,4 @@ stdenvNoCC.mkDerivation rec {
     maintainers = [ maintainers.jboyens ];
     platforms = platforms.all;
   };
-}
+})

@@ -41,12 +41,12 @@
 
 stdenv.mkDerivation rec {
   pname = "antigravity-app";
-  version = "2.38.0";
-  buildId = "6251994718011392";
+  version = "2.43.1";
+  buildId = "4643048328658944";
 
   src = fetchurl {
     url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/${version}-${buildId}/linux-x64/Antigravity.tar.gz";
-    hash = "sha256-CdPVY8JUMvxkq1ElFIWKvrQ8CwU1Bw4P8W5y2gerxck=";
+    hash = "sha256-Ku1ZvFvoxQ32s7dQC6ebhz3M132AhgbofOVPGXHM5Eo=";
   };
 
   sourceRoot = "Antigravity-x64";

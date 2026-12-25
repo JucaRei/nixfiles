@@ -44,9 +44,13 @@ Correções em vigor:
 O procedimento geral (servidor, onboarding de máquinas, operação e troubleshooting)
 está em [`docs/ATTIC.md`](../../../docs/ATTIC.md). Pontos específicos do Nitro:
 
-- É Debian com **Lix** e Home Manager standalone: o hook do daemon precisa ser
-  instalado à mão com `sudo ./scripts/attic-hook.sh install` (e de novo após cada
-  switch que reconstrua o pacote `attic-push`).
+- É Debian com **Lix** e Home Manager standalone: o hook do daemon é instalado
+  com `sudo ./scripts/attic-hook.sh install` **uma única vez** — o `nix.conf`
+  passa a apontar para o caminho estável
+  `/nix/var/nix/gcroots/per-user/juca/attic-push-hook-daemon/…`, e a ativação
+  `attic-push-gcroot` do HM atualiza o alvo do symlink a cada switch, **sem
+  sudo** (`scripts/attic-hook.sh status` confere; `status` com saída != 0
+  indica GC root desatualizada ou migração pendente).
 - O hook roda como root, mas a fila pertence a `juca`; o binário
   `attic-push-hook-daemon` usa `setpriv` para reduzir privilégios. O daemon nunca
   lê o token do Attic.

@@ -139,17 +139,17 @@ stdenv.mkDerivation rec {
   pname = "thorium";
   # version = "124.0.6367.218";
   # version = "128.0.6613.189";
-  version = "M150.0.7871.101";
+  version = "138.0.7204.303";
 
   src = fetchurl {
     name = "thorium-browser_${version}_SSE4.deb";
     #https://github.com/alex313031/thorium/releases/download/M112.0.5615.166/thorium-browser_112.0.5615.166-1_amd64.deb
     # url = "https://github.com/alex313031/thorium/releases/download/M${version}/thorium-browser_${version}_amd64.deb";
     # url = "https://github.com/alex313031/thorium/releases/download/M${version}/thorium-browser_${version}_SSE3.deb";
-    url = "https://github.com/alex313031/thorium/releases/download/M${version}/thorium-browser_${version}_SSE4.deb";
+    url = "https://github.com/Alex313031/thorium/releases/download/M${version}/thorium-browser_${version}_SSE4.deb";
     # url = "https://github.com/alex313031/thorium/releases/download/M${version}/thorium-browser_${version}_AVX.deb";
     # url = "https://github.com/alex313031/thorium/releases/download/M${version}/thorium-browser_${version}_AVX2.deb";
-    sha256 = "sha256-2/wa5BSLKhnRRMN0LGa25xJeR7ScOPBoy9fCUS7IkeA=";
+    sha256 = "sha256-NMvI06eYK8Rh4gywRtgZYx/Yr/m2jbbAsQv+Qt9bAls=";
   };
 
   dontConfigure = true;

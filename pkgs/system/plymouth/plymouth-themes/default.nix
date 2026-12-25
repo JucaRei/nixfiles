@@ -15,8 +15,8 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "adi1090x";
     repo = "plymouth-themes";
-    rev = "bf2f570bee8e84c5c20caac353cbe1d811a4745f";
-    sha256 = "sha256-VNGvA8ujwjpC2rTVZKrXni2GjfiZk7AgAn4ZB4Baj2k=";
+    rev = "5d8817458d764bff4ff9daae94cf1bbaabf16ede";
+    hash = "sha256-e3lRgIBzDkKcWEp5yyRCzQJM6yyTjYC5XmNUZZroDuw=";
   };
 
   configurePhase = ''

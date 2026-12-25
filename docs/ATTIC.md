@@ -202,12 +202,22 @@ scripts/attic-onboard.sh check
 
 | Tipo | Comando |
 |---|---|
-| HM standalone | `home-manager switch --flake .#juca@anubis` e depois `sudo ./scripts/attic-hook.sh install` |
+| HM standalone | `home-manager switch --flake .#juca@anubis` e, na **primeira vez**, `sudo ./scripts/attic-hook.sh install` |
 | NixOS | `sudo nixos-rebuild switch --flake .#anubis` |
 
-No standalone, rode `attic-hook.sh install` de novo depois de cada switch que
-reconstrua o pacote `attic-push` (o caminho no Nix Store muda). O `status` mostra
-hook, `netrc-file` e se o pull do daemon tem credencial.
+No standalone, o `install` (sudo) roda **uma única vez**: ele aponta o
+`/etc/nix/nix.conf` para o caminho estável
+`/nix/var/nix/gcroots/per-user/<user>/attic-push-hook-daemon/bin/attic-push-hook-daemon`
+e cria a GC root. A partir daí, o Home Manager atualiza o alvo do symlink a
+cada switch (ativação `attic-push-gcroot`) — **sem sudo**. O `status`
+confere hook, GC root, `netrc-file` e a credencial de pull do daemon.
+
+> [!note] Trade-off do caminho estável
+> Com o symlink controlado pelo usuário, o usuário pode trocar qual binário
+> do Nix Store o daemon executa como root. Em máquinas onde o usuário já é
+> admin (tem sudo), o risco não aumenta. Em máquinas multiusuário
+> administradas, prefira manter o caminho direto do Store no `nix.conf`
+> (sudo a cada rebuild do pacote).
 
 Valide o fluxo com uma build local:
 
@@ -377,7 +387,7 @@ Estar em `substituters` no cliente **não** configura o filtro do servidor.
 |---|---|
 | `401 Unauthorized` ao puxar/enviar | netrc ausente, token expirado ou alias errado |
 | `signature verification failed` ao puxar | chave pública desatualizada nos módulos |
-| Hook não dispara | `post-build-hook` vazio ou caminho antigo; rode `scripts/attic-hook.sh install` (fora do NixOS) |
+| Hook não dispara | `post-build-hook` vazio ou GC root desatualizada; `scripts/attic-hook.sh status` mostra o que corrigir (no standalone, `sudo install` só na primeira vez) |
 | Build não publica em máquina nova | sem token: o hook ignora e avisa `sem token`; rode o onboarding |
 | `sudo nixos-rebuild` compila tudo | `netrc-file` ausente no `/etc/nix/nix.conf` (o módulo NixOS aplica no switch) ou netrc sem token |
 | Fila não drena no NixOS sem login | confirme `users.users.<user>.linger = true` |
