@@ -130,6 +130,8 @@ nix-store --optimise
 
 Se o problema for em `/run/user/1000` (comum em máquinas com pouca RAM), reduza o uso de `tmpfs` ou desative recursos que usam muita memória temporária. Em hosts pequenos como `anubis`, mantenha `system.programs.browsers.psd.enable = false;`.
 
+**Build grande falha no fim com `cp: … No space left on device` (sem disco cheio):** builds Rust pesados (ex.: `opencode-desktop`) trabalham em `/tmp/nix-build-*.drv-0/`; se o `/tmp` for tmpfs pequeno (7,8 GiB no `nitro`), o build estoura o tmpfs — nem `--max-jobs 1` salva, o build sozinho não cabe. A correção é fazer o **daemon** usar disco: drop-in do systemd com `Environment=TMPDIR=/var/tmp` em `/etc/systemd/system/nix-daemon.service.d/tmpdir.conf` + `daemon-reload`/`restart` (detalhes no `AGENTS.md` do host `nitro`). Não adianta `TMPDIR=…` nem `--option temp-dir` no cliente, e `temp-dir` no `nix.conf` é opção inexistente (`unknown setting`).
+
 ---
 
 ## 7. `experimental Nix feature 'flakes' is disabled`

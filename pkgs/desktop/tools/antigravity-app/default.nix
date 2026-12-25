@@ -132,7 +132,8 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   postFixup = ''
-    makeShellWrapper $out/share/antigravity/antigravity $out/bin/antigravity \
+    # Desde a 2.43.1 o executável no tarball chama-se antigravity-app (antes: antigravity).
+    makeShellWrapper $out/share/antigravity/antigravity-app $out/bin/antigravity \
       "''${gappsWrapperArgs[@]}" \
       --set __HM_SHELL_EXECED 1 \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations}}"
