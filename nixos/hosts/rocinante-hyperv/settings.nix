@@ -19,8 +19,8 @@
     monitors = [
       {
         name = "Virtual-1";
-        width = 1920;
-        height = 1080;
+        width = 1600;
+        height = 900;
         refresh = 60;
         primary = true;
       }

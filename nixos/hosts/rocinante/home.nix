@@ -54,32 +54,14 @@ let
 in
 {
   config = {
-    system = {
-      programs = {
-        console = {
-          bat.enable = true;
-          eza.enable = true;
-        };
-        browsers = {
-          firefox.enable = true;
-        };
-        editors = {
-          vscode = {
-            enable = true;
-            enableConfigurableSettings = true;
-          };
-        };
-        multimedia = {
-          mpv.enable = true;
-        };
-        terminal = {
-          enable = true;
-          name = "alacritty";
-        };
-        shells = {
-          enable = true;
-          default = "fish";
-        };
+    system.programs = {
+      editors.vscode = {
+        enable = true;
+        enableConfigurableSettings = true;
+      };
+      shells = {
+        enable = true;
+        default = "fish";
       };
     };
 
@@ -95,10 +77,6 @@ in
           "Continue.continue"
         ]
       );
-    };
-
-    desktop = {
-      modifierKey = "Super"; # Tecla Command (⌘) do Mac como Super (Mod4) principal no DWM
     };
 
     # Configuração declarativa do DWM no MacBook Pro 4,1 (Intel Core 2 Duo / GeForce 8600M GT)
@@ -119,24 +97,22 @@ in
       };
     };
 
-    # Teclado Apple MacBook Pro: layout internacional com dead keys, Command = Super (Mod4) e Option = Alt (Mod1)
-    home.keyboard = {
-      layout = "us";
-      variant = "intl";
-      model = "apple";
-    };
-
     home = {
+      # Teclado Apple MacBook Pro: layout internacional com dead keys, Command = Super (Mod4) e Option = Alt (Mod1)
+      keyboard = {
+        layout = "us";
+        variant = "intl";
+        model = "apple";
+      };
+
       sessionVariables = {
         GPU_DRIVER_PROFILE = lib.mkDefault "nouveau";
       };
-      packages = with pkgs; [
+
+      packages = [
         gpuDriverCheck
-        direnv
-        duf
-        ripgrep
-        htop
-        btop
+        pkgs.direnv
+        pkgs.btop
       ];
     };
   };

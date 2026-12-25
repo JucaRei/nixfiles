@@ -52,7 +52,7 @@ Gerenciam o sistema operacional completo e o Home Manager integrado.
 - **`rocinante-hyperv`**: VM Hyper-V com picom em `xrender`.
 - **`iso-rocinante`**: imagem live de recuperação.
 
-As configurações de usuário dessas máquinas ficam em `home-manager/hosts/rocinante/`, `home-manager/hosts/rocinante-vm/` e `home-manager/hosts/rocinante-hyperv/`. Elas são **integradas** ao NixOS e não têm `settings.nix` standalone.
+As configurações de usuário (Home Manager integrado) dessas máquinas ficam na própria pasta do host, em `nixos/hosts/<host>/home.nix` (`rocinante`, `rocinante-vm` e `rocinante-hyperv`), ao lado de `settings.nix`, `apps.nix` e `avancado.nix`.
 
 ---
 

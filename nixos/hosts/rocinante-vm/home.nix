@@ -6,26 +6,9 @@
 }:
 {
   config = {
-    system = {
-      programs = {
-        console = {
-          bat.enable = true;
-          eza.enable = true;
-        };
-        browsers = {
-          firefox.enable = true;
-        };
-        editors = {
-          vscode = {
-            enable = true;
-            enableConfigurableSettings = true;
-          };
-        };
-        terminal = {
-          enable = true;
-          name = "alacritty";
-        };
-      };
+    system.programs.editors.vscode = {
+      enable = true;
+      enableConfigurableSettings = true;
     };
 
     # Desativa compositor picom para zerar o overhead de CPU em renderização por software (Celeron N4000)
@@ -40,12 +23,9 @@
           ]
         );
 
-    home.packages = with pkgs; [
-      direnv
-      duf
-      ripgrep
-      htop
-      btop
+    home.packages = [
+      pkgs.direnv
+      pkgs.btop
     ];
   };
 }
