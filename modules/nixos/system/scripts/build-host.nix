@@ -10,7 +10,7 @@ pkgs.writeScriptBin "build-host" ''
     if [ -d "$HOME/.dotfiles/nixfiles/.git" ]; then
       ${pkgs.git}/bin/git -C "$HOME/.dotfiles/nixfiles" add -A 2>/dev/null || true
     fi
-    ${pkgs.unstable.nh}/bin/nh os test "$HOME/.dotfiles/nixfiles" -- --show-trace --impure -vL --cores "$build_cores"
+    ${pkgs.nh}/bin/nh os test "$HOME/.dotfiles/nixfiles" -- --show-trace --impure -vL --cores "$build_cores"
   else
     ${pkgs.uutils-coreutils-noprefix}/bin/echo "ERROR! No Nix configurations found in $HOME/.dotfiles/nixfiles"
   fi

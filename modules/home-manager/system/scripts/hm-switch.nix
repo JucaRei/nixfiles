@@ -40,7 +40,7 @@ pkgs.writeScriptBin "hm-switch" ''
     fi
 
     set -o pipefail
-    if ${pkgs.unstable.nh}/bin/nh home switch --backup-extension backup "$HOME/.dotfiles/nixfiles" -- --impure --show-trace -vL --cores "$build_cores" 2>&1 | tee "$TMP_LOG"; then
+    if ${pkgs.nh}/bin/nh home switch --backup-extension backup "$HOME/.dotfiles/nixfiles" -- --impure --show-trace -vL --cores "$build_cores" 2>&1 | tee "$TMP_LOG"; then
       rm -f "$TMP_LOG" 2>/dev/null || true
       # Limpar cache do Rofi pós-atualização
       rm -f "$HOME/.cache/rofi"* 2>/dev/null || true
@@ -84,7 +84,7 @@ pkgs.writeScriptBin "hm-switch" ''
       fi
 
       echo "󰩹  Cleaning old generations (keeping last 5)..."
-      ${pkgs.unstable.nh}/bin/nh clean user --keep 5 2>/dev/null || true
+      ${pkgs.nh}/bin/nh clean user --keep 5 2>/dev/null || true
     else
       err_code=$?
       timestamp=$(${pkgs.coreutils}/bin/date +%Y-%m-%d_%H-%M-%S)

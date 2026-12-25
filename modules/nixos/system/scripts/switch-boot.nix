@@ -19,10 +19,10 @@ pkgs.writeScriptBin "switch-boot" ''
     fi
 
     set -o pipefail
-    if ${pkgs.unstable.nh}/bin/nh os boot "$HOME/.dotfiles/nixfiles" -- --show-trace --impure -vL --cores "$build_cores" 2>&1 | tee "$TMP_LOG"; then
+    if ${pkgs.nh}/bin/nh os boot "$HOME/.dotfiles/nixfiles" -- --show-trace --impure -vL --cores "$build_cores" 2>&1 | tee "$TMP_LOG"; then
       rm -f "$TMP_LOG" 2>/dev/null || true
       echo "󰩹  Cleaning old generations (keeping last 5)..."
-      ${pkgs.unstable.nh}/bin/nh clean all --keep 5 2>/dev/null || true
+      ${pkgs.nh}/bin/nh clean all --keep 5 2>/dev/null || true
     else
       err_code=$?
       timestamp=$(${pkgs.uutils-coreutils-noprefix}/bin/date +%Y-%m-%d_%H-%M-%S)
