@@ -1,7 +1,7 @@
 # lib/options.nix — Helpers concisos para criação de opções com documentação obrigatória.
 { lib }:
 
-rec {
+let
   # Cria uma opção genérica com tipo, valor padrão e descrição obrigatória.
   mkOpt =
     type: default: description:
@@ -11,6 +11,24 @@ rec {
     lib.mkOption {
       inherit type default description;
     };
+
+  # Helper para opções com exemplo ilustrativo.
+  mkOptEx =
+    type: default: description: example:
+    assert lib.assertMsg (
+      description != null && description != ""
+    ) "mkOptEx: 'description' é obrigatória";
+    lib.mkOption {
+      inherit
+        type
+        default
+        description
+        example
+        ;
+    };
+in
+{
+  inherit mkOpt mkOptEx;
 
   # Helper para opções booleanas (ex.: switches de ativação).
   mkBool = default: description: mkOpt lib.types.bool default description;
@@ -36,21 +54,6 @@ rec {
   mkListOf =
     elemType: default: description:
     mkOpt (lib.types.listOf elemType) default description;
-
-  # Helper para opções com exemplo ilustrativo.
-  mkOptEx =
-    type: default: description: example:
-    assert lib.assertMsg (
-      description != null && description != ""
-    ) "mkOptEx: 'description' é obrigatória";
-    lib.mkOption {
-      inherit
-        type
-        default
-        description
-        example
-        ;
-    };
 
   # Helper para opções do tipo string com exemplo.
   mkStrEx =

@@ -8,6 +8,7 @@ let
         (import ./options.nix { lib = self; })
         // (import ./import-dir.nix { lib = self; })
         // {
+          apps = import ./apps.nix { lib = self; };
           disk = {
             btrfs = import ./disk/btrfs.nix;
           };
@@ -127,6 +128,7 @@ let
             ;
         }
         // {
+          isNixOS = false;
           inherit useNixGL nixGLType nixGLWrapper;
         };
       modules = [ ../home-manager ];
@@ -205,6 +207,7 @@ let
               )
             ];
             extraSpecialArgs = commonArgs // {
+              isNixOS = true;
               useNixGL = false;
               nixGLWrapper = lib.id;
               nixGLType = null;

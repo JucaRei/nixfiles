@@ -3,7 +3,7 @@
   pkgs,
   stateVersion,
   username,
-  osConfig ? null,
+  isNixOS ? false,
   inputs,
   hostname,
   isWorkstation ? false,
@@ -15,7 +15,6 @@
 let
   inherit (pkgs.stdenv) isDarwin;
   inherit (lib) optionals;
-  isNixOS = osConfig != null;
 in
 {
   imports = [
@@ -30,7 +29,10 @@ in
   ++ lib.optional isWorkstation ../profiles/home/workstation.nix
   ++ lib.optional (!isWorkstation) ../profiles/home/minimal.nix
   ++ lib.optional isVM ../profiles/home/vm.nix
-  ++ lib.optional (builtins.pathExists (./. + "/hosts/${hostname}")) ./hosts/${hostname};
+  ++ lib.optional (!isNixOS && builtins.pathExists (./. + "/hosts/${hostname}")) ./hosts/${hostname}
+  ++ lib.optional (isNixOS && builtins.pathExists (../nixos/hosts + "/${hostname}/home.nix")) (
+    ../nixos/hosts + "/${hostname}/home.nix"
+  );
 
   config = {
     assertions = [

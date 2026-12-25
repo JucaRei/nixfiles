@@ -22,10 +22,6 @@ let
         inherit (pkgs.stdenv.hostPlatform) system;
         config.allowUnfree = true;
       }
-    else if pkgs ? oldstable && pkgs.oldstable != null then
-      pkgs.oldstable
-    else if inputs ? nixpkgs-oldstable && inputs.nixpkgs-oldstable ? legacyPackages then
-      inputs.nixpkgs-oldstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}
     else
       pkgs;
 
