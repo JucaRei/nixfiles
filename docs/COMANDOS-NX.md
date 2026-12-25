@@ -237,7 +237,7 @@ Adiciona um programa ao `apps.nix`.
 ./scripts/nx apps add opencode-desktop unstable
 ```
 
-O canal é opcional e usa `stable` por padrão. Canais disponíveis: `stable`, `unstable`, `oldstable` e `older`.
+O canal é opcional e usa `stable` por padrão. Canais disponíveis: `stable`, `unstable` e `older`.
 
 O comando:
 
@@ -332,15 +332,25 @@ CI=true ./scripts/nx check           # sem limite de recursos
 
 Se o `nix-capped` matar a verificação por falta de memória, o `nx` avisa e mostra essas alternativas.
 
-### `nx update`
+### `nx update [--only-flake]` e `nx update-pkgs`
 
-Atualiza o `flake.lock`.
+Atualiza o `flake.lock` e verifica novas versões dos pacotes externos em `pkgs/` (`antigravity-app`, `mdhero`).
 
 ```bash
-./scripts/nx update
+./scripts/nx update               # atualiza flake.lock + pacotes locais
+./scripts/nx update --only-flake  # atualiza apenas o flake.lock
+./scripts/nx update-pkgs          # atualiza apenas os pacotes locais em pkgs/
 ```
 
 > Só rode quando quiser atualizar dependências. Não edite `flake.lock` à mão.
+
+### `nx sync [destino]`
+
+Sincroniza via `git` (fast-forward) os commits entre o workspace de laboratório (`~/Documents/workspace/lab/nixfiles`) e o checkout ativo (`~/.dotfiles/nixfiles`), recusando sobrescrever caso o destino tenha alterações não commitadas.
+
+```bash
+./scripts/nx sync
+```
 
 ### `nx new-host <nome>`
 

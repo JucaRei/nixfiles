@@ -160,7 +160,7 @@ Não sabe o nome oficial do pacote? Use:
 ```nix
 {
   my.apps = {
-    channel = "stable"; # stable, unstable, oldstable ou older
+    channel = "stable"; # stable, unstable ou older
 
     channels = {
       opencode-desktop = "unstable";

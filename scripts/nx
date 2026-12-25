@@ -502,7 +502,7 @@ cmd_monitor() {
 APP_CLI=()
 APP_GUI=()
 APP_DEFAULT_CHANNEL="stable"
-CHANNELS_AVAILABLE=(stable unstable oldstable older)
+CHANNELS_AVAILABLE=(stable unstable older)
 declare -A APP_CHANNELS=()
 APP_CHANNEL_ORDER=()
 
@@ -966,7 +966,7 @@ Uso:
   nx apps channel <nome> <canal> Muda o canal do Nixpkgs de um programa
   nx apps remove <nome>          Remove um programa
 
-Canais: stable (padrão), unstable, oldstable, older.
+Canais: stable (padrão), unstable, older.
 
 Exemplos:
   nx apps add firefox
@@ -2065,11 +2065,13 @@ Backup e restauração:
   backup [--list] [--keep N] Cria um snapshot do repositório
   restore [snapshot]         Restaura um snapshot (padrão: o mais recente)
   restore --list             Lista os snapshots disponíveis
+  sync [destino]             Sincroniza commits entre o lab e ~/.dotfiles/nixfiles
 
 Manutenção:
   audit [--skip-iso]         Avalia todas as máquinas do flake
   check                      Valida o repositório com limite de recursos
-  update                     Atualiza o flake.lock
+  update [--only-flake]      Atualiza o flake.lock e os pacotes locais em pkgs/
+  update-pkgs                Atualiza apenas os pacotes locais em pkgs/
   new-host <nome>            Cria uma nova máquina
   docs                       Mostra os caminhos da documentação
   themes                     Lista as paletas disponíveis
@@ -2217,10 +2219,109 @@ cmd_audit() {
   fi
 }
 
+cmd_update_pkgs() {
+  cd "$REPO_DIR"
+  if [ ! -f "$REPO_DIR/scripts/update-pkgs.py" ]; then
+    err "Script não encontrado: scripts/update-pkgs.py"
+    return 1
+  fi
+  info "Verificando atualizações dos pacotes locais em pkgs/..."
+  python3 "$REPO_DIR/scripts/update-pkgs.py" "$@"
+}
+
 cmd_update() {
   cd "$REPO_DIR"
+  local only_flake=false
+  local -a flake_args=()
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      --only-flake) only_flake=true ;;
+      *) flake_args+=("$arg") ;;
+    esac
+  done
+
   info "Atualizando dependências no flake.lock..."
-  nix flake update "$@"
+  nix flake update "${flake_args[@]}"
+
+  if [ "$only_flake" = false ] && [ -f "$REPO_DIR/scripts/update-pkgs.py" ] && [ "${#flake_args[@]}" -eq 0 ]; then
+    echo
+    cmd_update_pkgs
+  fi
+}
+
+cmd_sync() {
+  local default_dotfiles="$HOME/.dotfiles/nixfiles"
+  local default_lab="$HOME/Documents/workspace/lab/nixfiles"
+  local target="${1:-${NX_SYNC_TARGET:-}}"
+
+  if [ -z "$target" ]; then
+    if [ "$REPO_DIR" = "$default_dotfiles" ]; then
+      target="$default_lab"
+    else
+      target="$default_dotfiles"
+    fi
+  fi
+
+  title "🔄 Sincronizando repositórios nixfiles"
+  printf 'Origem:  %s\n' "$REPO_DIR"
+  printf 'Destino: %s\n\n' "$target"
+
+  if [ ! -d "$REPO_DIR/.git" ]; then
+    err "A origem não é um repositório Git: $REPO_DIR"
+    return 1
+  fi
+
+  if [ ! -d "$target/.git" ]; then
+    err "O destino não é um repositório Git: $target"
+    info "Clone primeiro ou passe outro caminho: ./scripts/nx sync <caminho>"
+    return 1
+  fi
+
+  local src_real dst_real
+  src_real="$(cd "$REPO_DIR" && pwd -P)"
+  dst_real="$(cd "$target" && pwd -P)"
+  if [ "$src_real" = "$dst_real" ]; then
+    ok "Origem e destino apontam para o mesmo diretório ($src_real); já estão sincronizados."
+    return 0
+  fi
+
+  if [ -n "$(git -C "$REPO_DIR" status --porcelain)" ]; then
+    warn "Há alterações não commitadas na origem ($REPO_DIR)."
+    info "Apenas os commits já gravados serão sincronizados."
+  fi
+
+  if [ -n "$(git -C "$target" status --porcelain)" ]; then
+    err "O repositório de destino ($target) possui alterações locais não commitadas."
+    info "Verifique com: git -C \"$target\" status"
+    return 1
+  fi
+
+  local branch
+  branch="$(git -C "$REPO_DIR" symbolic-ref --short HEAD 2>/dev/null || true)"
+  if [ -z "$branch" ]; then
+    err "A origem está em HEAD destacado (detached HEAD); faça checkout de uma branch antes."
+    return 1
+  fi
+
+  local dst_branch
+  dst_branch="$(git -C "$target" symbolic-ref --short HEAD 2>/dev/null || true)"
+  if [ "$dst_branch" != "$branch" ]; then
+    info "Alternando destino para a branch '$branch'..."
+    git -C "$target" fetch "$REPO_DIR" "$branch"
+    git -C "$target" checkout "$branch" 2>/dev/null || git -C "$target" checkout -b "$branch" FETCH_HEAD
+  fi
+
+  git -C "$target" fetch "$REPO_DIR" "$branch"
+  if git -C "$target" merge --ff-only FETCH_HEAD; then
+    local sha
+    sha="$(git -C "$target" rev-parse --short HEAD)"
+    ok "Repositórios alinhados na branch '$branch' ($sha)."
+  else
+    err "Não foi possível avançar o destino com fast-forward (históricos divergiram)."
+    info "Inspecione manualmente: git -C \"$target\" log --oneline -n 5"
+    return 1
+  fi
 }
 
 cmd_search() {
@@ -2460,6 +2561,8 @@ case "$ACTION" in
   audit|auditar) cmd_audit "$@" ;;
   check|verificar) cmd_check "$@" ;;
   update|atualizar) cmd_update "$@" ;;
+  update-pkgs|atualizar-pacotes) cmd_update_pkgs "$@" ;;
+  sync|sincronizar) cmd_sync "$@" ;;
   new-host|nova-maquina) cmd_new_host "$@" ;;
   docs|documentacao|ajuda-docs) cmd_docs ;;
   search|buscar) cmd_search "$@" ;;
