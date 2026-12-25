@@ -1,4 +1,7 @@
 { pkgs }:
+let
+  dwmSrc = pkgs.dwm-titus.src;
+in
 ''
   # 1. Se ~/.config/dwm-titus for symlink do Nix store (geração anterior), remover para permitir escrita
   if [ -L "$HOME/.config/dwm-titus" ]; then
@@ -15,8 +18,8 @@
   $DRY_RUN_CMD chmod 700 "$HOME/.local/state/dwm-titus" "$HOME/.local/state/dwm-titus/appearance" "$HOME/.local/state/dwm-titus/appearance/wallpaper" 2>/dev/null || true
 
   # Sincronizar fallbacks e scripts em ~/.local/share/dwm-titus (usados pelo dwm.c e theme-apply)
-  $DRY_RUN_CMD cp -rf ${./configs/config}/* "$HOME/.local/share/dwm-titus/config/" 2>/dev/null || true
-  $DRY_RUN_CMD cp -rf ${./configs/scripts}/* "$HOME/.local/share/dwm-titus/scripts/" 2>/dev/null || true
+  $DRY_RUN_CMD cp -rf ${dwmSrc + "/config"}/* "$HOME/.local/share/dwm-titus/config/" 2>/dev/null || true
+  $DRY_RUN_CMD cp -rf ${dwmSrc + "/scripts"}/* "$HOME/.local/share/dwm-titus/scripts/" 2>/dev/null || true
   $DRY_RUN_CMD chmod -R u+w "$HOME/.local/share/dwm-titus" 2>/dev/null || true
   $DRY_RUN_CMD chmod +x "$HOME/.local/share/dwm-titus/scripts/"* 2>/dev/null || true
 
@@ -25,15 +28,15 @@
     $DRY_RUN_CMD rm -f "$HOME/.config/quickshell"
   fi
   $DRY_RUN_CMD mkdir -p "$HOME/.config/quickshell"
-  $DRY_RUN_CMD cp -rf ${./configs/config/quickshell}/* "$HOME/.config/quickshell/" 2>/dev/null || true
+  $DRY_RUN_CMD cp -rf ${dwmSrc + "/config/quickshell"}/* "$HOME/.config/quickshell/" 2>/dev/null || true
   $DRY_RUN_CMD chmod -R u+w "$HOME/.config/quickshell" 2>/dev/null || true
 
   # 3. Inicializar arquivos de configuração do usuário em ~/.config/dwm-titus se não existirem
   if [ ! -f "$HOME/.config/dwm-titus/themes.toml" ]; then
-    $DRY_RUN_CMD cp -f ${./configs/config/themes.toml} "$HOME/.config/dwm-titus/themes.toml"
+    $DRY_RUN_CMD cp -f ${dwmSrc + "/config/themes.toml"} "$HOME/.config/dwm-titus/themes.toml"
   fi
   if [ ! -f "$HOME/.config/dwm-titus/hotkeys.toml" ]; then
-    $DRY_RUN_CMD cp -f ${./configs/config/hotkeys.toml} "$HOME/.config/dwm-titus/hotkeys.toml"
+    $DRY_RUN_CMD cp -f ${dwmSrc + "/config/hotkeys.toml"} "$HOME/.config/dwm-titus/hotkeys.toml"
   else
     # Assegurar que a variável filemanager exista no bloco [vars]
     if ! grep -q 'filemanager' "$HOME/.config/dwm-titus/hotkeys.toml" 2>/dev/null; then
@@ -46,7 +49,9 @@
     $DRY_RUN_CMD sed -i 's|cmd = "file-manager \|\| thunar \|\| xdg-open ~"|exec=["$filemanager"]|g' "$HOME/.config/dwm-titus/hotkeys.toml" 2>/dev/null || true
   fi
   if [ ! -f "$HOME/.config/dwm-titus/window-rules.toml" ]; then
-    $DRY_RUN_CMD cp -f ${./configs/config/window-rules.toml} "$HOME/.config/dwm-titus/window-rules.toml"
+    $DRY_RUN_CMD cp -f ${
+      dwmSrc + "/config/window-rules.toml"
+    } "$HOME/.config/dwm-titus/window-rules.toml"
   fi
 
   # 4. Todos os arquivos de estado, persistência e integração para os modelos QML do Quickshell
@@ -68,8 +73,8 @@
     fi
     # Se não existir ou tiver 0 bytes: copiar template válido se disponível
     if [ ! -s "$HOME/.config/dwm-titus/$cfg_file" ]; then
-      if [ -f "${./configs/config}/$cfg_file" ]; then
-        $DRY_RUN_CMD cp -f "${./configs/config}/$cfg_file" "$HOME/.config/dwm-titus/$cfg_file"
+      if [ -f "${dwmSrc + "/config"}/$cfg_file" ]; then
+        $DRY_RUN_CMD cp -f "${dwmSrc + "/config"}/$cfg_file" "$HOME/.config/dwm-titus/$cfg_file"
       else
         $DRY_RUN_CMD touch "$HOME/.config/dwm-titus/$cfg_file"
       fi

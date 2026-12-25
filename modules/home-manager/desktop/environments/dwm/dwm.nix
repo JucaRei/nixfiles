@@ -13,56 +13,8 @@ let
 
   isNvidiaLegacy = (osConfig.hardware.graphics.cards.gpu or null) == "nvidia-legacy";
 
-  # DWM construído a partir do código-fonte e C configs da pasta ./configs
-  dwmPackage = pkgs.stdenv.mkDerivation {
-    pname = "dwm-titus";
-    version = "0.7.2";
-
-    src = ./configs;
-
-    nativeBuildInputs = [
-      pkgs.pkg-config
-      pkgs.python3
-    ];
-
-    # Dependências declaradas no repositório (config.mk / PKG_MODULES)
-    buildInputs = with pkgs; [
-      libx11
-      libxft
-      libxinerama
-      libxrender
-      libxcursor
-      libxcb
-      imlib2
-      fontconfig
-      freetype
-    ];
-
-    makeFlags = [
-      "PKG_CONFIG=${pkgs.pkg-config}/bin/pkg-config"
-      "PREFIX=$(out)"
-      "MANPREFIX=$(out)/share/man"
-    ];
-
-    preInstall = ''
-      mkdir -p $out/bin $out/share/man/man1
-    '';
-
-    postInstall = ''
-      mkdir -p $out/bin $out/share/dwm-titus/scripts $out/share/dwm-titus/config
-      if [ -d ./scripts ]; then
-        find ./scripts -maxdepth 1 -type f -exec cp -f {} $out/bin/ \;
-        cp -rf ./scripts/* $out/share/dwm-titus/scripts/ 2>/dev/null || true
-        cp -rf ./config/* $out/share/dwm-titus/config/ 2>/dev/null || true
-        chmod +x $out/bin/* || true
-      elif [ -d "$src/scripts" ]; then
-        find "$src/scripts" -maxdepth 1 -type f -exec cp -f {} $out/bin/ \;
-        cp -rf "$src/scripts"/* $out/share/dwm-titus/scripts/ 2>/dev/null || true
-        cp -rf "$src/config"/* $out/share/dwm-titus/config/ 2>/dev/null || true
-        chmod +x $out/bin/* || true
-      fi
-    '';
-  };
+  # DWM construído a partir do pacote local pkgs.dwm-titus (pkgs/desktop/dwm-titus)
+  dwmPackage = pkgs.dwm-titus;
 in
 {
   options.desktop.dwm = {

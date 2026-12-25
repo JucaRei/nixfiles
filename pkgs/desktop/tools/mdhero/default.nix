@@ -18,12 +18,12 @@
   libsoup_3,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "mdhero";
   version = "0.2.12";
 
   src = fetchurl {
-    url = "https://github.com/vaibhav-kakde-in/mdhero/releases/download/v${version}/MDHero_${version}_amd64.deb";
+    url = "https://github.com/vaibhav-kakde-in/mdhero/releases/download/v${finalAttrs.version}/MDHero_${finalAttrs.version}_amd64.deb";
     hash = "sha256-UHEdlEcjZ1ff4Bj3DG7FwQJ8WUuqcxN/O81h/VftzNw=";
   };
 
@@ -92,11 +92,11 @@ stdenv.mkDerivation rec {
   meta = {
     description = "Native, lightweight Markdown viewer and editor built with Tauri and Rust";
     homepage = "https://mdhero.app";
-    changelog = "https://github.com/vaibhav-kakde-in/mdhero/releases/tag/v${version}";
+    changelog = "https://github.com/vaibhav-kakde-in/mdhero/releases/tag/v${finalAttrs.version}";
     downloadPage = "https://github.com/vaibhav-kakde-in/mdhero/releases";
     license = lib.licenses.mit;
     mainProgram = "mdhero";
     platforms = [ "x86_64-linux" ];
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
   };
-}
+})

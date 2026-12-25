@@ -5,7 +5,7 @@ Ambiente gráfico X11 baseado no fork DWM de Chris Titus integrado com Quickshel
 ## Contexto
 
 Utilizado no host NixOS `rocinante` (MacBook Pro 4,1) e em VMs de teste (`virtualvm`).
-Entrada do módulo: `default.nix`. Configurações e scripts: `dwm.nix`, `packages.nix`, `configs/`.
+Entrada do módulo: `default.nix`. Configurações do módulo: `dwm.nix`, `packages.nix`, `_dwm-activation.nix`. Código-fonte C, scripts e QML isolados em `pkgs/desktop/dwm-titus/src/`.
 
 ## Decisões em vigor
 
@@ -18,7 +18,7 @@ Entrada do módulo: `default.nix`. Configurações e scripts: `dwm.nix`, `packag
 
 ## Como prosseguir
 
-- Ao modificar scripts em `configs/scripts/`, certifique-se de manter compatibilidade POSIX.
+- Ao modificar scripts em `pkgs/desktop/dwm-titus/src/scripts/`, certifique-se de manter compatibilidade POSIX.
 - Não introduzir dependências que exijam aceleração 3D pesada no backend do Quickshell para hosts com GPU legada.
 
 ## Validação
