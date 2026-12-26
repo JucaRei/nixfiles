@@ -1,6 +1,8 @@
 {
+  lib,
   pkgs,
   username,
+  isISO ? false,
   ...
 }:
 
@@ -19,7 +21,7 @@ let
     inherit home stateDir;
   };
 in
-{
+lib.mkIf (!isISO) {
   # Captura as saídas construídas localmente (não roda para substitutos).
   nix.settings.post-build-hook = "${daemonHook}/bin/attic-push-hook-daemon";
 

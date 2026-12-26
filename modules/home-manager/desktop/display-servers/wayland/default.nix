@@ -222,8 +222,6 @@ in
       };
     };
 
-    services.gnome-keyring.enable = mkIf (!isFullDesktopManager && isNixOS) {
-      enable = true;
-    };
+    services.gnome-keyring.enable = mkIf (!isFullDesktopManager && isNixOS) true;
   };
 }

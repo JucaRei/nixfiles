@@ -17,7 +17,6 @@ in
       enable = lib.my.mkBool false "Enable audio system manager";
       manager = lib.my.mkOpt (nullOr (enum [
         "pipewire"
-        "pulseaudio"
       ])) null "Default audio system manager";
     };
   };

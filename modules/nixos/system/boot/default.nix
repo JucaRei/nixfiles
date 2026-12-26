@@ -66,7 +66,6 @@ in
       isDualBoot = lib.my.mkBool false "Enable's dualboot options.";
       plymouth = lib.my.mkBool false "Enable's plymouth.";
       silentBoot = lib.my.mkBool false "Whether or not to enable silent boot.";
-      secureBoot = lib.my.mkBool false "Whether or not to enable secure boot.";
     };
   };
 
@@ -80,7 +79,6 @@ in
           efitools
           efivar
         ]
-        ++ optionals cfg.secureBoot [ sbctl ]
         ++ optionals cfg.isDualBoot [ os-prober ];
     };
 
@@ -140,11 +138,6 @@ in
         "rootflags=noatime" # ignore access time (atime) updates on files
       ]
       ++ optionals (cfg.bootManager == "raspberry") [ "cma=32M" ];
-
-      lanzaboote = mkIf cfg.secureBoot {
-        enable = true;
-        pkiBundle = "/etc/secureboot";
-      };
 
       loader = {
         generic-extlinux-compatible.enable = mkIf (cfg.bootManager == "raspberry") true;

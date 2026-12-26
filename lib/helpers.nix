@@ -243,10 +243,12 @@ let
         name: args:
         lib.nameValuePair "${username}@${name}" (
           mkHome (
-            args
+            {
+              inherit username;
+            }
+            // args
             // {
               hostname = name;
-              inherit username;
             }
           )
         )
@@ -256,10 +258,12 @@ let
         lib.mapAttrs (
           name: args:
           mkNixos (
-            args
+            {
+              inherit username;
+            }
+            // args
             // {
               hostname = name;
-              inherit username;
             }
           )
         ) (spec.nixos or { })

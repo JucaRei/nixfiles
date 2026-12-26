@@ -242,7 +242,7 @@ in
     };
   };
 
-  config = mkMerge [
+  config = mkIf cfg.enable (mkMerge [
     {
       # Disponibiliza o despachante agnóstico 'terminal' no PATH
       home.packages = [
@@ -282,5 +282,5 @@ in
         '';
       };
     })
-  ];
+  ]);
 }

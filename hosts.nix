@@ -45,6 +45,7 @@
     };
     iso-rocinante = {
       desktop = "xfce4";
+      username = "nixos";
       stateVersion = "24.11";
       isISO = true;
     };
@@ -52,8 +53,6 @@
 
   isos = [
     "xfce4"
-    "gnome"
-    "mate"
     "pantheon"
     "bspwm"
     "dwm"

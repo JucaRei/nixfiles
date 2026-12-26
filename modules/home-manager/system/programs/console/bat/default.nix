@@ -23,7 +23,7 @@ let
     catppuccin-macchiato = "Catppuccin Macchiato";
     dracula = "Dracula";
     nord = "Nord";
-    gruvbox = "gruvbox-dark";
+    gruvbox-dark = "gruvbox-dark";
     solarized = "Solarized (dark)";
     tokyo-night = "tokyo_night";
     rose-pine = "rose_pine_moon";

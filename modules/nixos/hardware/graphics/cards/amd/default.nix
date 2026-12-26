@@ -7,7 +7,7 @@
 let
   inherit (lib) mkIf mkMerge versionAtLeast;
   device = config.hardware.graphics.cards;
-  backend = config.programs.graphical.desktop.backend;
+  backend = config.desktop.display-servers.backend or null;
   graphics = config.hardware.graphics.cards.enable;
 in
 {
@@ -26,7 +26,7 @@ in
           })
         ];
 
-        services.xserver.videoDrivers = (mkIf graphics && (backend == "x11")) [
+        services.xserver.videoDrivers = mkIf (graphics && backend == "x11") [
           "amdgpu"
         ];
 

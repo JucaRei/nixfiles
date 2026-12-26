@@ -29,7 +29,7 @@ let
       config.boot.kernelPackages.nvidiaPackages.beta;
 
   device = config.hardware.graphics.cards;
-  backend = config.programs.graphical.desktop.backend;
+  backend = config.desktop.display-servers.backend or null;
 
 in
 {
@@ -117,16 +117,13 @@ in
       # ]) ++ (optionals (device.gpu == "hybrid-nvidia") [ nvidia-offload ]) ;
 
       systemPackages =
-        if (config.hardware.nvidia.nvidiaSettings == true) then
-          [
-            (pkgs.writeScriptBin "nvidia-settings" ''
-              #!${pkgs.stdenv.shell}
-              mkdir -p "$XDG_CONFIG_HOME/nvidia"
-              exec ${config.boot.kernelPackages.nvidia_x11.settings}/bin/nvidia-settings --config="$XDG_CONFIG_HOME/nvidia/settings"
-            '')
-          ]
-        else
-          false ++ (optionals (device.gpu == "hybrid-nvidia") nvidia-offload);
+        optionals config.hardware.nvidia.nvidiaSettings [
+          (pkgs.writeShellScriptBin "nvidia-settings" ''
+            mkdir -p "''${XDG_CONFIG_HOME:-$HOME/.config}/nvidia"
+            exec ${config.boot.kernelPackages.nvidia_x11.settings}/bin/nvidia-settings --config="''${XDG_CONFIG_HOME:-$HOME/.config}/nvidia/settings" "$@"
+          '')
+        ]
+        ++ optionals (device.gpu == "hybrid-nvidia") [ nvidia-offload ];
     };
 
     hardware = {

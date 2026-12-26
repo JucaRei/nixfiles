@@ -5,6 +5,7 @@ let
     attic-client = pkgs.unstable.attic-client;
   };
   nixCapped = pkgs.callPackage ./tools/nix-capped { };
+  antigravityApp = pkgs.callPackage ./desktop/tools/antigravity-app { };
 in
 {
   # Identidade visual e temas ativos
@@ -14,8 +15,8 @@ in
       { };
 
   # Aplicativos desktop e gerenciadores de janela
-  antigravity-app = pkgs.callPackage ./desktop/tools/antigravity-app { };
-  antigravity = pkgs.callPackage ./desktop/tools/antigravity-app { };
+  antigravity-app = antigravityApp;
+  antigravity = antigravityApp;
   bsp-layout = pkgs.callPackage ./desktop/bspwm/bsp-layout { };
   dwm-titus = pkgs.callPackage ./desktop/dwm-titus { };
   mdhero = pkgs.callPackage ./desktop/tools/mdhero { };

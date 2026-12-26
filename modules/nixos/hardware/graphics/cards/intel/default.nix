@@ -6,7 +6,6 @@
 }:
 let
   inherit (lib) mkIf;
-  inherit (device) gpu;
   device = config.hardware.graphics.cards;
 in
 {
@@ -50,30 +49,17 @@ in
       # ]));
     };
 
-    nixpkgs.config.packageOverrides = mkIf (gpu == "hybrid-nvidia") (pkgs: {
-      vaapiIntel = pkgs.vaapiIntel.override { enableHybridCodec = true; };
-    });
-
     hardware = {
       graphics = mkIf (device.enable && (device.acceleration == true)) {
-        # package = pkgs.unstable.mesa.drivers;
         enable = true;
         enable32Bit = true;
-        extraPackages =
-          if (gpu == "intel" || gpu == "hybrid-nvidia") then
-            with pkgs.unstable;
-            [
-              intel-compute-runtime
-              intel-media-driver
-              libvdpau-va-gl
-              intel-vaapi-driver
-              libva-vdpau-driver
-            ]
-          else
-            with pkgs.unstable;
-            [
-              mesa.drivers
-            ];
+        extraPackages = [
+          pkgs.intel-compute-runtime
+          pkgs.intel-media-driver
+          pkgs.libvdpau-va-gl
+          pkgs.intel-vaapi-driver
+          pkgs.libva-vdpau-driver
+        ];
       };
     };
   };

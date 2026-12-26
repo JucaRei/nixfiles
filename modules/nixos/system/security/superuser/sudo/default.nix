@@ -23,7 +23,7 @@ let
   user = "${username}";
 in
 {
-  config = mkIf (cfg.manager == "sudo") {
+  config = mkIf (cfg.enable && cfg.manager == "sudo") {
     security = {
       sudo = {
         enable = true;

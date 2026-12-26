@@ -1,6 +1,5 @@
 {
   pkgs,
-  username,
   lib,
   config,
   ...
@@ -17,7 +16,7 @@ in
   };
   config = mkIf cfg.enable {
     home = {
-      packages = pkgs.bleachbit;
+      packages = [ pkgs.bleachbit ];
       file = {
         ".config/bleachbit/bleachbit.ini" = {
           text = ''
@@ -45,7 +44,7 @@ in
             [hashpath]
 
             [list/shred_drives]
-            0 = /home/${username}/.cache
+            0 = ${config.home.homeDirectory}/.cache
             1 = /tmp
 
             [preserve_languages]

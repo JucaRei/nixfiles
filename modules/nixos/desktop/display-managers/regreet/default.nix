@@ -19,15 +19,14 @@ in
   };
 
   config = mkIf cfg.enable {
-    services.greetd = {
-      enable = true;
-      settings.default_session = {
-        command = "${pkgs.greetd.regreet}/bin/regreet --style /etc/greetd/regreet-custom.css";
-        user = "greeter";
-      };
-    };
     programs.regreet = {
       enable = true;
+      extraCss = ''
+        window{background-color:rgba(0,0,0,0.8);}
+        entry{border-radius:5px;padding:10px;}
+        button{background-color:#cba6f7;transition:background-color 0.3s ease;} /* # exceção: tema CSS regreet */
+        button:hover{background-color:#94e2d5;} /* # exceção: tema CSS regreet */
+      '';
       settings = {
         background = {
           path = pkgs.nixos-artwork.wallpapers.nineish-dark-gray.gnomeFilePath;
@@ -44,12 +43,6 @@ in
       };
     };
     environment = {
-      etc."greetd/regreet-custom.css".text = ''
-        window{background-color:rgba(0,0,0,0.8);}
-        entry{border-radius:5px;padding:10px;}
-        button{background-color:#cba6f7;transition:background-color 0.3s ease;} /* # exceção: tema CSS regreet */
-        button:hover{background-color:#94e2d5;} /* # exceção: tema CSS regreet */
-      '';
       systemPackages = with pkgs; [
         dracula-theme
         yaru-theme

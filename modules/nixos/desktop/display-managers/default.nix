@@ -12,8 +12,7 @@ let
     ;
   inherit (lib.types) enum nullOr;
   cfg = config.desktop.display-managers;
-  dmEnabled =
-    cfg.name != null || cfg.lightdm.enable || cfg.sddm.enable || cfg.regreet.enable || cfg.gdm.enable;
+  dmEnabled = cfg.name != null || cfg.lightdm.enable || cfg.sddm.enable || cfg.regreet.enable;
 in
 
 {
@@ -24,7 +23,6 @@ in
       "lightdm"
       "sddm"
       "regreet"
-      "gdm"
     ])) null "The selected display-manager for your desktop environment.";
   };
 
@@ -33,7 +31,6 @@ in
       lightdm.enable = mkDefault (cfg.name == "lightdm");
       sddm.enable = mkDefault (cfg.name == "sddm");
       regreet.enable = mkDefault (cfg.name == "regreet");
-      gdm.enable = mkDefault (cfg.name == "gdm");
     };
 
     # Provedor universal de avatar do usuário para qualquer display manager (GDM, SDDM, LightDM, ReGreet)

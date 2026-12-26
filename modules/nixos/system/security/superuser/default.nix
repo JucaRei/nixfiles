@@ -15,7 +15,6 @@ in
       enable = lib.my.mkBool false "Whether or not enable superuser manager.";
       manager = lib.my.mkEnum [
         "sudo"
-        "doas"
       ] "sudo" "The super user manager to use.";
     };
   };

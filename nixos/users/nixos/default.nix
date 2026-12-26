@@ -58,7 +58,7 @@ in
     };
 
     # All workstation configurations for live media are below.
-    isoImage = mkIf isWorkstationISO { edition = "${desktop}"; };
+    isoImage = mkIf isWorkstationISO { edition = lib.mkDefault "${desktop}"; };
 
     programs = {
       dconf.profiles.user.databases = [
@@ -117,10 +117,6 @@ in
         "L+ /home/${username}/.config/plank/dock1/launchers/io.elementary.terminal.dockitem - - - - /etc/plank/io.elementary.terminal.dockitem"
         "L+ /home/${username}/.config/plank/dock1/launchers/code.dockitem - - - - /etc/plank/code.dockitem"
         "L+ /home/${username}/.config/plank/dock1/launchers/gparted.dockitem - - - - /etc/plank/gparted.dockitem"
-      ]
-      ++ optionals (isWorkstationISO && desktop == "mate") [
-        "L+ /home/${username}/Desktop/caja.desktop - - - - ${pkgs.caja}/share/applications/caja.desktop"
-        "L+ /home/${username}/Desktop/mate-terminal.desktop - - - - ${pkgs.mate-terminal}/share/applications/mate-terminal.desktop"
       ];
     };
   };

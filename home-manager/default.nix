@@ -22,7 +22,6 @@ in
     ./users
 
     # External flake modules
-    inputs.sops-nix.homeManagerModules.sops
     inputs.nix-index-database.homeModules.nix-index
     inputs.nix-flatpak.homeManagerModules.nix-flatpak
   ]
@@ -50,13 +49,11 @@ in
             "mango"
             "hyprland"
             "xfce4"
-            "gnome"
-            "mate"
             "pantheon"
             "sway"
             "i3"
           ];
-        message = "hosts.nix: Ambiente gráfico '${toString desktop}' não suportado para o host '${hostname}'. Ambientes válidos: bspwm, dwm, mangowm, hyprland, xfce4, gnome, mate, pantheon, sway, i3 (ou null). Edite 'desktop = \"...\"' em hosts.nix.";
+        message = "hosts.nix: Ambiente gráfico '${toString desktop}' não suportado para o host '${hostname}'. Ambientes válidos: bspwm, dwm, mangowm, hyprland, xfce4, pantheon, sway, i3 (ou null). Edite 'desktop = \"...\"' em hosts.nix.";
       }
       {
         assertion = builtins.elem nixGLType [

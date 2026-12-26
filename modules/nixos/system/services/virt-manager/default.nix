@@ -66,31 +66,13 @@ in
             softdep nvidia pre: vfio vfio-pci
             options vfio-pci ids=${concatStringsSep "," cfg.vfioIds}
           '')
+        else if cfg.platform == "intel" then
+          (optionalString (length cfg.vfioIds > 0) ''
+            softdep drm pre: vfio vfio-pci
+            options vfio-pci ids=${concatStringsSep "," cfg.vfioIds}
+          '')
         else
-          # (cfg.platform == "intel")
-          #   (optionalString (length cfg.vfioIds > 0) ''
-          #     softdep snd_hda_intel pre: vfio vfio-pci
-          #     softdep snd_hda_codec_hdmi pre: vfio vfio-pci
-          #     softdep i915 pre: vfio vfio-pci
-          #     options vfio-pci ids=${concatStringsSep "," cfg.vfioIds}
-          #   '')
-          (cfg.platform == "intel") (
-            optionalString (length cfg.vfioIds > 0) ''
-              softdep drm pre: vfio vfio-pci
-              options vfio-pci ids=${concatStringsSep "," cfg.vfioIds}
-            ''
-          )
-      # ++ mkIf (cfg.platform == "intel")
-      #   (optionalString (length cfg.vfioIds > 0) ''
-      #     softdep i915 pre: vfio vfio-pci
-      #     options vfio-pci ids=${concatStringsSep "," cfg.vfioIds}
-      #   '')
-      # ++
-      # mkIf (config.hardware.graphics.cards.gpu == "nvidia" || config.hardware.graphics.cards.gpu == "hybrid-nvidia") (optionalString (length cfg.vfioIds > 0) ''
-      #   softdep drm pre: vfio vfio-pci
-      #   options vfio-pci ids=${concatStringsSep "," cfg.vfioIds}
-      # '')
-      ;
+          "";
     };
 
     programs = {
@@ -162,15 +144,6 @@ in
         onShutdown = "shutdown";
         qemu = {
           package = pkgs.qemu_kvm;
-          ovmf = {
-            enable = true;
-            packages = [
-              (pkgs.OVMF.override {
-                secureBoot = true;
-                tpmSupport = true;
-              }).fd
-            ];
-          };
           runAsRoot = false; # true;
           swtpm = {
             enable = true;
@@ -201,41 +174,5 @@ in
         ];
       };
     };
-
-    # persist.state.homeDirectories = [
-    #   ".config/containers"
-    # ];
-
-    # persist.state.directories = lib.mkIf (devInfo.fileSystem != "zfs") [
-    #   "/var/lib/docker"
-    #   "/var/lib/libvirt"
-    #   "/var/lib/containers"
-    # ];
-
-    # systemd.user.services.scream = {
-    #   Unit.Description = "Scream";
-    #   Unit.After = [
-    #     "libvirtd.service"
-    #     "pipewire-pulse.service"
-    #     "pipewire.service"
-    #     "sound.target"
-    #   ] ++ cfg.machineUnits;
-    #   Service.ExecStart = "${pkgs.scream}/bin/scream -n scream -o pulse -m /dev/shm/scream";
-    #   Service.Restart = "always";
-    #   Service.StartLimitIntervalSec = "5";
-    #   Service.StartLimitBurst = "1";
-    #   Install.RequiredBy = cfg.machineUnits;
-    # };
-
-    ## cross compilation of aarch64 uefi currently broken
-    ## link existing extracted from fedora package
-    # system.activationScripts.aarch64-ovmf = lib.mkIf (!isServer) {
-    #   text = ''
-    #     rm -f /run/libvirt/nix-ovmf/AAVMF_*
-    #     mkdir -p /run/libvirt/nix-ovmf || true
-    #     ${pkgs.zstd}/bin/zstd -d ${../misc/AAVMF_CODE.fd.zst} -o /run/libvirt/nix-ovmf/AAVMF_CODE.fd
-    #     ${pkgs.zstd}/bin/zstd -d ${../misc/AAVMF_VARS.fd.zst} -o /run/libvirt/nix-ovmf/AAVMF_VARS.fd
-    #   '';
-    # };
   };
 }

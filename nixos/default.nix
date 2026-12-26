@@ -41,11 +41,8 @@ in
     inputs.disko.nixosModules.disko
     inputs.nixos-hardware.nixosModules.common-pc-ssd
     inputs.nixos-hardware.nixosModules.common-pc
-    inputs.auto-cpufreq.nixosModules.default
-    inputs.catppuccin.nixosModules.catppuccin
     inputs.nix-flatpak.nixosModules.nix-flatpak
     inputs.nix-index-database.nixosModules.nix-index
-    inputs.lanzaboote.nixosModules.lanzaboote
   ];
 
   config = {
@@ -64,21 +61,13 @@ in
             "mango"
             "hyprland"
             "xfce4"
-            "gnome"
-            "mate"
             "pantheon"
             "sway"
             "i3"
           ];
-        message = "hosts.nix: Ambiente gráfico '${toString desktop}' não suportado para o host '${hostname}'. Ambientes válidos: bspwm, dwm, mangowm, hyprland, xfce4, gnome, mate, pantheon, sway, i3 (ou null). Edite 'desktop = \"...\"' em hosts.nix.";
+        message = "hosts.nix: Ambiente gráfico '${toString desktop}' não suportado para o host '${hostname}'. Ambientes válidos: bspwm, dwm, mangowm, hyprland, xfce4, pantheon, sway, i3 (ou null). Edite 'desktop = \"...\"' em hosts.nix.";
       }
     ];
-
-    # Suprimir warning do catppuccin/nix
-    catppuccin = {
-      enable = mkDefault true;
-      autoEnable = mkDefault false;
-    };
 
     # --- Localization & Language ---
     i18n = {
@@ -144,12 +133,7 @@ in
         parted
         uutils-coreutils-noprefix
       ];
-      systemPackages =
-        with pkgs;
-        [ nix-output-monitor ]
-        ++ optionals (isInstall && inputs ? determinate) [
-          inputs.determinate.packages.${pkgs.stdenv.hostPlatform.system}.default
-        ];
+      systemPackages = [ pkgs.nix-output-monitor ];
       shellAliases = {
         nix_package_size = "nix path-info --size --human-readable --recursive /run/current-system | cut -d - -f 2- | sort";
         store-path = "${pkgs.uutils-coreutils-noprefix}/bin/readlink (${pkgs.which}/bin/which $argv)";

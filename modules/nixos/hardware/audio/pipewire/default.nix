@@ -20,7 +20,7 @@ in
   options.hardware.audio.pipewire.useLowLatencyPipewire =
     lib.my.mkBool false "Whether enable low latency configuration.";
 
-  config = mkIf (cfg.manager == "pipewire") {
+  config = mkIf (cfg.enable && cfg.manager == "pipewire") {
 
     # Enable the threadirqs kernel parameter to reduce pipewire/audio latency
     boot = mkIf config.services.pipewire.enable {
@@ -66,23 +66,28 @@ in
           # cat /nix/store/*-wireplumber-*/share/wireplumber/wireplumber.conf.d/99-alsa-lowlatency.conf
           configPackages =
             (optionals low_latency [
-              (pkgs.writeTextDir "share/wireplumber/main.lua.d/99-alsa-lowlatency.lua" ''
-                alsa_monitor.rules = {
+              (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/99-alsa-lowlatency.conf" ''
+                monitor.alsa.rules = [
                   {
-                    matches = {{{ "node.name", "matches", "*_*put.*" }}};
-                    apply_properties = {
-                      ["audio.format"] = "S16LE",
-                      ["audio.rate"] = 48000,
-                      ["api.alsa.headroom"] = 128,
-                      ["api.alsa.period-num"] = 2,
-                      ["api.alsa.period-size"] = 512,
-                      ["api.alsa.disable-batch"] = false,
-                      ["resample.quality"] = 4,
-                      ["resample.disable"] = false,
-                      ["session.suspend-timeout-seconds"] = 0,
-                    },
-                  },
-                }
+                    matches = [
+                      { node.name = "~alsa_output.*" }
+                      { node.name = "~alsa_input.*" }
+                    ]
+                    actions = {
+                      update-props = {
+                        audio.format = "S16LE"
+                        audio.rate = 48000
+                        api.alsa.headroom = 128
+                        api.alsa.period-num = 2
+                        api.alsa.period-size = 512
+                        api.alsa.disable-batch = false
+                        resample.quality = 4
+                        resample.disable = false
+                        session.suspend-timeout-seconds = 0
+                      }
+                    }
+                  }
+                ]
               '')
             ])
             ++ [
@@ -107,7 +112,7 @@ in
           };
           "context.modules" = [
             {
-              name = "ipewire-module-rt";
+              name = "libpipewire-module-rt";
               args = {
                 "nice.level" = -11;
                 "rt.prio" = 88;
