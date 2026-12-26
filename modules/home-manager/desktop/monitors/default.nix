@@ -139,44 +139,7 @@ in
 {
   options.desktop = {
     monitors =
-      lib.my.mkListOfEx
-        (lib.types.submodule {
-          options = {
-            name = lib.my.mkStr "" "Identificador da saída/monitor (ex: eDP-1, HDMI-A-1, DP-1, Virtual-1)";
-
-            width = lib.my.mkInt 1920 "Largura em pixels da resolução nativa ou desejada";
-
-            height = lib.my.mkInt 1080 "Altura em pixels da resolução nativa ou desejada";
-
-            refresh =
-              lib.my.mkOpt (lib.types.either lib.types.int lib.types.float) 60
-                "Taxa de atualização em Hz";
-
-            x = lib.my.mkInt 0 "Posição X horizontal no canvas de monitores";
-
-            y = lib.my.mkInt 0 "Posição Y vertical no canvas de monitores";
-
-            scale =
-              lib.my.mkOpt (lib.types.either lib.types.int lib.types.float) 1.0
-                "Fator de escala de renderização (DPI scale)";
-
-            primary = lib.my.mkBool false "Define se o monitor é primário (relevante no X11/xrandr)";
-
-            enabled = lib.my.mkBool true "Se o monitor está ativo e habilitado";
-
-            transform = lib.my.mkEnum [
-              "normal"
-              "90"
-              "180"
-              "270"
-              "flipped"
-              "flipped-90"
-              "flipped-180"
-              "flipped-270"
-            ] "normal" "Rotação e orientação da tela";
-          };
-        })
-        [ ]
+      lib.my.mkListOfEx lib.my.desktopTypes.monitorType [ ]
         "Lista declarativa de monitores e resoluções unificada para todos os ambientes de desktop e WMs"
         [
           {

@@ -4,16 +4,7 @@
 let
   lib = inputs.nixpkgs.lib.extend (
     self: _super: {
-      my =
-        (import ./options.nix { lib = self; })
-        // (import ./import-dir.nix { lib = self; })
-        // {
-          apps = import ./apps.nix { lib = self; };
-          disk = {
-            btrfs = import ./disk/btrfs.nix;
-          };
-          theme = import ../modules/home-manager/desktop/theme/lib.nix { lib = self; };
-        };
+      my = import ./my.nix { lib = self; };
     }
   );
 
@@ -55,7 +46,6 @@ let
         ;
       isInstall = !isISO;
       isWorkstation = desktop != null;
-      myLib = lib.my;
     };
 
   # nixgl.auto.nixGLDefault lê a NVIDIA do host (com --impure) e tenta construir um
@@ -73,16 +63,25 @@ let
 
   # pkgs do Home Manager standalone (o nixpkgs.* do módulo HM não vale quando `pkgs` é passado).
   mkPkgs =
-    { platform, nixGLType }:
+    {
+      platform,
+      nixGLType,
+      permittedInsecurePackages ? [ ],
+    }:
     import inputs.nixpkgs {
       localSystem = platform;
-      config = nixpkgsConfig;
+      config =
+        nixpkgsConfig
+        // lib.optionalAttrs (permittedInsecurePackages != [ ]) {
+          inherit permittedInsecurePackages;
+        };
       overlays = [
         inputs.nixgl.overlay
       ]
       ++ lib.optional (nixGLType != null && nixGLType != "auto") (pinNixGLDefault nixGLType)
       ++ [
         inputs.nur.overlays.default
+        inputs.nix4vscode.overlays.default
       ]
       ++ builtins.attrValues outputs.overlays;
     };
@@ -107,9 +106,10 @@ let
       nixGLType ? null,
       isISO ? false,
       isVM ? false,
+      permittedInsecurePackages ? [ ],
     }:
     let
-      pkgs = mkPkgs { inherit platform nixGLType; };
+      pkgs = mkPkgs { inherit platform nixGLType permittedInsecurePackages; };
       nixGLWrapper = if useNixGL then (import ./nixgl { inherit pkgs nixGLType; }).wrapper else lib.id;
     in
     inputs.home-manager.lib.homeManagerConfiguration {
@@ -129,14 +129,14 @@ let
         }
         // {
           isNixOS = false;
-          inherit useNixGL nixGLType nixGLWrapper;
+          inherit nixGLType nixGLWrapper;
         };
       modules = [ ../home-manager ];
     };
 
   # NixOS completo, com Home Manager integrado.
-  #   hostid  8 hex para ZFS/rede      isVM  máquina virtual
-  #   isISO   por padrão, hostname com prefixo "iso-"
+  #   isVM   máquina virtual
+  #   isISO  por padrão, hostname com prefixo "iso-"
   mkNixos =
     {
       hostname,
@@ -144,7 +144,6 @@ let
       desktop ? null,
       waylandShell ? "traditional",
       platform ? defaults.platform,
-      hostid ? null,
       stateVersion ? "24.11",
       isISO ? lib.hasPrefix "iso-" hostname,
       isVM ? false,
@@ -166,49 +165,19 @@ let
         if desktop == null then "installation-cd-minimal.nix" else "installation-cd-graphical-base.nix";
     in
     lib.nixosSystem {
-      specialArgs = commonArgs // {
-        inherit hostid;
-        notVM = !isVM;
-      };
+      specialArgs = commonArgs;
       modules = [
         ../nixos
 
         inputs.home-manager.nixosModules.home-manager
         {
           home-manager = {
-            useGlobalPkgs = false;
+            useGlobalPkgs = true;
             useUserPackages = true;
             backupFileExtension = "hm.backup";
             users.${username} = import ../home-manager;
-            sharedModules = [
-              (
-                { osConfig, ... }:
-                lib.mkIf (osConfig ? desktop) {
-                  desktop = {
-                    theme = {
-                      name = lib.mkIf (osConfig.desktop.theme.name != null) (
-                        lib.mkOverride 900 osConfig.desktop.theme.name
-                      );
-                      accent = lib.mkIf (osConfig.desktop.theme.accent != null) (
-                        lib.mkOverride 900 osConfig.desktop.theme.accent
-                      );
-                    };
-                    modifierKey = lib.mkIf (osConfig.desktop.modifierKey != null) (
-                      lib.mkOverride 900 osConfig.desktop.modifierKey
-                    );
-                    wallpaper.directory = lib.mkIf (osConfig.desktop.wallpaper.directory != null) (
-                      lib.mkOverride 900 osConfig.desktop.wallpaper.directory
-                    );
-                    monitors = lib.mkIf (osConfig.desktop.monitors != null) (
-                      lib.mkOverride 900 osConfig.desktop.monitors
-                    );
-                  };
-                }
-              )
-            ];
             extraSpecialArgs = commonArgs // {
               isNixOS = true;
-              useNixGL = false;
               nixGLWrapper = lib.id;
               nixGLType = null;
             };

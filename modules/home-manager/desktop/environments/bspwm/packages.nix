@@ -2,9 +2,8 @@
   config,
   lib,
   pkgs,
-  useNixGL ? false,
+  isNixOS ? false,
   nixGLWrapper ? lib.id,
-  osConfig ? null,
   username ? "juca",
   ...
 }:
@@ -13,14 +12,9 @@ let
   cfg = config.desktop.bspwm.packages;
   sets = import ../../packages/sets.nix { inherit pkgs; };
 
-  isNixOS = osConfig != null;
   homeDir = "/home/${username}";
 
-  alacrittyBin =
-    if useNixGL then
-      "${nixGLWrapper pkgs.alacritty}/bin/alacritty"
-    else
-      "${pkgs.alacritty}/bin/alacritty";
+  alacrittyBin = "${nixGLWrapper pkgs.alacritty}/bin/alacritty";
 
   touchpadSpeedScript = pkgs.writeShellApplication {
     name = "touchpad-speed";

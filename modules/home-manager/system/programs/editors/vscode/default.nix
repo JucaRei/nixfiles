@@ -2,8 +2,7 @@
   config,
   lib,
   pkgs,
-  inputs,
-  useNixGL ? false,
+  isNixOS ? false,
   nixGLWrapper ? lib.id,
   ...
 }:
@@ -39,10 +38,6 @@ in
   };
 
   config = mkIf cfg.enable {
-    nixpkgs.overlays = [
-      inputs.nix4vscode.overlays.default
-    ];
-
     # Limpa automaticamente settings.json do VS Code caso tenha sido transformado em arquivo físico
     # antes do checkLinkTargets do Home Manager, evitando erro de "file is in the way of replacement"
     home.activation.cleanVscodeSettings = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
@@ -68,9 +63,9 @@ in
     programs.vscode = {
       enable = true;
 
-      # - NixOS (useNixGL = false) → pure vscode
-      # - Debian/Ubuntu/etc. (useNixGL = true) → nixGL-wrapped vscode
-      package = if useNixGL then nixGLWrapper pkgs.vscode-fhs else pkgs.vscode;
+      # - NixOS → pure vscode
+      # - Debian/Ubuntu/etc. (standalone) → nixGL-wrapped vscode-fhs
+      package = if isNixOS then pkgs.vscode else nixGLWrapper pkgs.vscode-fhs;
       mutableExtensionsDir = true; # Permite instalar extensões manualmente pela interface do VS Code
 
       profiles.default = mkIf cfg.enableConfigurableSettings {

@@ -52,20 +52,8 @@ in
         message = "hosts.nix: A máquina '${hostname}' não está registrada sob 'nixos = { ... }'. Registre-a em hosts.nix ou use './scripts/nx new-host ${hostname}'.";
       }
       {
-        assertion =
-          desktop == null
-          || builtins.elem desktop [
-            "bspwm"
-            "dwm"
-            "mangowm"
-            "mango"
-            "hyprland"
-            "xfce4"
-            "pantheon"
-            "sway"
-            "i3"
-          ];
-        message = "hosts.nix: Ambiente gráfico '${toString desktop}' não suportado para o host '${hostname}'. Ambientes válidos: bspwm, dwm, mangowm, hyprland, xfce4, pantheon, sway, i3 (ou null). Edite 'desktop = \"...\"' em hosts.nix.";
+        assertion = lib.my.desktops.isValid desktop;
+        message = "hosts.nix: Ambiente gráfico '${toString desktop}' não suportado para o host '${hostname}'. Ambientes válidos: ${lib.concatStringsSep ", " (builtins.attrNames lib.my.desktops.supported)} (ou null). Edite 'desktop = \"...\"' em hosts.nix.";
       }
     ];
 

@@ -3,9 +3,8 @@
   lib,
   pkgs,
   inputs,
-  outputs,
   username,
-  osConfig ? null,
+  isNixOS ? false,
   isWorkstation,
   stateVersion,
   ...
@@ -18,8 +17,6 @@ let
     mkIf
     optionals
     ;
-
-  isNixOS = osConfig != null;
 in
 {
   imports = [
@@ -62,16 +59,6 @@ in
 
     news.display = "silent";
 
-    nixpkgs = {
-      overlays = [
-        inputs.nixgl.overlay
-        inputs.nur.overlays.default
-      ]
-      ++ (builtins.attrValues outputs.overlays);
-
-      config = import ../../lib/nixpkgs-config.nix;
-    };
-
     nix =
       let
         flakeInputs = lib.filterAttrs (_: lib.isType "flake") inputs;
@@ -89,25 +76,15 @@ in
             "@wheel"
           ];
 
-          substituters = [
-            "https://cache.nixos.org/"
-            "https://nix-community.cachix.org"
-            "http://attic.home.lan/homelab"
-            "https://attic.jucalab.duckdns.org/homelab"
-          ];
+          inherit (lib.my.nixSettings) substituters trusted-public-keys;
+          inherit (lib.my.nixSettings.common)
+            warn-dirty
+            auto-optimise-store
+            connect-timeout
+            fallback
+            ;
 
-          trusted-public-keys = [
-            "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-            "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-            "homelab:j4Isq2m7uXSwLr0hZon1uFg7yml10VDXsyEsji735H0="
-          ];
-
-          netrc-file = "/home/juca/.config/nix/netrc";
-
-          warn-dirty = false;
-          auto-optimise-store = true;
-          connect-timeout = 3;
-          fallback = true;
+          netrc-file = "${config.home.homeDirectory}/.config/nix/netrc";
         };
 
         nixPath = mkIf (!isNixOS) (mapAttrsToList (n: _: "${n}=flake:${n}") flakeInputs);

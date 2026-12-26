@@ -5,13 +5,12 @@
   config,
   lib,
   pkgs,
-  osConfig ? null,
+  isNixOS ? false,
   isWorkstation ? true,
   ...
 }:
 let
   inherit (lib) mkIf optionals;
-  isNixOS = osConfig != null;
 in
 {
   imports = (lib.my.importDir ./.) ++ [
@@ -22,29 +21,10 @@ in
   ];
 
   options.desktop = {
-    modifierKey =
-      lib.my.mkEnumEx
-        [
-          "Super"
-          "Alt"
-          "Ctrl"
-          "super"
-          "alt"
-          "ctrl"
-          "SUPER"
-          "ALT"
-          "CTRL"
-          "Mod4"
-          "Mod1"
-          "mod4"
-          "mod1"
-        ]
-        "Super"
-        ''
-          Tecla modificadora principal (Super Key / Mod Key) para os Window Managers (BSPWM, Hyprland, MangoWM, XFCE4).
-          Valores aceitos: "Super" (ou Mod4/Cmd/Windows), "Alt" (ou Mod1/Option), "Ctrl" (ou Control).
-        ''
-        "Super";
+    modifierKey = lib.my.mkEnumEx lib.my.desktopTypes.modifierKeys "Super" ''
+      Tecla modificadora principal (Super Key / Mod Key) para os Window Managers (BSPWM, Hyprland, MangoWM, XFCE4).
+      Valores aceitos: "Super" (ou Mod4/Cmd/Windows), "Alt" (ou Mod1/Option), "Ctrl" (ou Control).
+    '' "Super";
 
     touchpad = {
       enable = lib.my.mkBool true "Habilitar configuração declarativa de Touchpad.";

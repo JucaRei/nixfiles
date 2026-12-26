@@ -12,6 +12,9 @@
       desktop = "bspwm";
       # Intel UHD 630 gerencia o display; nixGLNvidia quebrado no nixpkgs 26.05
       nixGLType = "intel";
+      permittedInsecurePackages = [
+        "electron-42.11.18"
+      ];
     };
     virtual = {
       desktop = "bspwm";

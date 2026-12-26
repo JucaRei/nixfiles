@@ -1,26 +1,15 @@
 { pkgs, lib }:
 
 let
-  myLib =
-    (import ../../../lib/options.nix { inherit lib; })
-    // (import ../../../lib/import-dir.nix { inherit lib; })
-    // {
-      disk = {
-        btrfs = import ../../../lib/disk/btrfs.nix;
-      };
-      theme = import ../../../modules/home-manager/desktop/theme/lib.nix { inherit lib; };
-    };
-
   extendedLib = lib.extend (
-    _self: _super: {
-      my = myLib;
+    self: _super: {
+      my = import ../../../lib/my.nix { lib = self; };
     }
   );
 
   commonArgs = {
     inherit pkgs;
     inputs = { };
-    inherit myLib;
     desktop = null;
     hostname = "docs";
     username = "juca";
@@ -31,11 +20,8 @@ let
     isInstall = true;
     isWorkstation = false;
     isVM = false;
-    notVM = true;
-    hostid = null;
     nixGLWrapper = lib.id;
     nixGLType = null;
-    useNixGL = false;
     osConfig = null;
   };
 

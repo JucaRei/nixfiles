@@ -30,17 +30,7 @@ let
 
   themeLib = import ./lib.nix { inherit lib; };
 
-  accents = [
-    "red"
-    "orange"
-    "yellow"
-    "green"
-    "teal"
-    "cyan"
-    "blue"
-    "purple"
-    "pink"
-  ];
+  accents = lib.my.desktopTypes.themeAccents;
 
   loadPalettes = accent: import ./palettes { inherit lib pkgs accent; };
   paletteMap = loadPalettes cfg.accent;

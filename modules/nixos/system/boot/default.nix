@@ -3,7 +3,7 @@
   lib,
   pkgs,
   isInstall,
-  notVM,
+  isVM ? false,
   ...
 }:
 let
@@ -41,7 +41,7 @@ let
       cfg.device
     else if autoBootDisk != null then
       autoBootDisk
-    else if notVM then
+    else if !isVM then
       "/dev/sda"
     else
       "/dev/vda";

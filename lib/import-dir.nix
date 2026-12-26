@@ -32,18 +32,7 @@ let
       ) entries;
     in
     mapAttrsToList (name: _: dir + "/${name}") validEntries;
-
-  # Importa apenas subdiretórios diretos contendo default.nix
-  importSubdirs =
-    dir:
-    let
-      entries = readDir dir;
-      validEntries = filterAttrs (
-        name: type: !isIgnored name && type == "directory" && pathExists (dir + "/${name}/default.nix")
-      ) entries;
-    in
-    mapAttrsToList (name: _: dir + "/${name}") validEntries;
 in
 {
-  inherit importDir importSubdirs;
+  inherit importDir;
 }
