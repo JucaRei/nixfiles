@@ -112,6 +112,16 @@ in
   export XCURSOR_THEME="${config.desktop.theme.cursor.name}"
   export XCURSOR_SIZE="${toString config.desktop.theme.cursor.size}"
 
+  # Ativar NumLock no início da sessão X11
+  if command -v numlockx >/dev/null 2>&1; then
+    numlockx on 2>/dev/null || true
+  fi
+
+  # Garantir daemon de histórico de clipboard (greenclip)
+  if command -v greenclip >/dev/null 2>&1; then
+    systemctl --user restart greenclip 2>/dev/null || (pgrep -x greenclip >/dev/null 2>&1 || greenclip daemon &)
+  fi
+
   # Iniciar daemon de atalhos de teclado (SXHKD) a partir de $HOME
   pkill -x sxhkd || true
   (cd "$HOME" && ${pkgs.sxhkd}/bin/sxhkd) &

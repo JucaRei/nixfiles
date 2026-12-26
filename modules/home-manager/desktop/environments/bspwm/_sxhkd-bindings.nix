@@ -64,6 +64,17 @@
   "${mod} + b" = browserLaunchCmd;
   # Super + Shift + B: menu interativo de gerenciamento e pareamento Bluetooth (rofi-bluetooth)
   "${mod} + shift + b" = "rofi-bluetooth";
+  # Super + V: histórico da área de transferência (greenclip via Rofi)
+  "${mod} + v" =
+    "${pkgs.rofi}/bin/rofi -modi \"clipboard:greenclip print\" -show clipboard -run-command '{cmd}'";
+  # Super + Ponto (.): seletor rápido de emojis (rofimoji via Rofi)
+  "${mod} + period" = "rofimoji --selector rofi";
+  # Super + Shift + A: seletor rápido de saída de áudio (fone / alto-falante / HDMI)
+  "${mod} + shift + a" = "rofi-audio-output";
+  # Super + Shift + C: alternar Modo Cafeína (inibe bloqueio automático em vídeos/reuniões)
+  "${mod} + shift + c" = "caffeine-toggle";
+  # Tecla de mudo do microfone com OSD
+  "XF86AudioMicMute" = "desktop-mic-toggle";
 
   # Super + Enter: abre o emulador de terminal principal em $HOME
   "${mod} + Return" = termCmd;

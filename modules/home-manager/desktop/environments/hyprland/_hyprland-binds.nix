@@ -29,6 +29,8 @@
         "$mainMod, D, exec, ${pkgs.rofi}/bin/rofi -show drun"
     )
     (if isNoctalia then "$mainMod, V, exec, noctalia-cliphist" else "$mainMod, V, exec, hypr-cliphist")
+    "$mainMod, period, exec, rofimoji --selector rofi"
+    "$mainMod SHIFT, A, exec, rofi-audio-output"
     (if isNoctalia then "$mainMod, P, exec, noctalia-control-center" else "$mainMod, P, pseudo,")
     (
       if isNoctalia then
@@ -207,7 +209,7 @@
   bindl = [
     # Teclas de Mídia e Áudio
     ", XF86AudioMute, exec, ${pkgs.pamixer}/bin/pamixer -t"
-    ", XF86AudioMicMute, exec, ${pkgs.pamixer}/bin/pamixer --default-source -t"
+    ", XF86AudioMicMute, exec, desktop-mic-toggle"
     ", XF86AudioPlay, exec, ${pkgs.playerctl}/bin/playerctl play-pause"
     ", XF86AudioNext, exec, ${pkgs.playerctl}/bin/playerctl next"
     ", XF86AudioPrev, exec, ${pkgs.playerctl}/bin/playerctl previous"

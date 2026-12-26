@@ -86,6 +86,8 @@
       ''
   }
   bind=${mod},e,spawn,${config.system.programs.file-manager.activeCommand or "file-manager"}
+  bind=${mod},period,spawn,rofimoji --selector rofi
+  bind=${mod}+SHIFT,a,spawn,rofi-audio-output
   bind=${mod}+SHIFT,q,quit
 
   # Ajuda e Lista de Atalhos de Teclado (Plugin Keymap)
@@ -266,7 +268,7 @@
         bind=NONE,XF86AudioRaiseVolume,spawn,${pkgs.pamixer}/bin/pamixer --allow-boost --set-limit 150 -i 5
         bind=NONE,XF86AudioLowerVolume,spawn,${pkgs.pamixer}/bin/pamixer -d 5
         bind=NONE,XF86AudioMute,spawn,${pkgs.pamixer}/bin/pamixer -t
-        bind=NONE,XF86AudioMicMute,spawn,${pkgs.pamixer}/bin/pamixer --default-source -t
+        bind=NONE,XF86AudioMicMute,spawn,desktop-mic-toggle
         bind=NONE,XF86AudioPlay,spawn,${pkgs.playerctl}/bin/playerctl play-pause
         bind=NONE,XF86AudioNext,spawn,${pkgs.playerctl}/bin/playerctl next
         bind=NONE,XF86AudioPrev,spawn,${pkgs.playerctl}/bin/playerctl previous

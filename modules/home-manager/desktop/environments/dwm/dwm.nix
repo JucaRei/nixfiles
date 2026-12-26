@@ -152,8 +152,24 @@ in
             sh "$HOME/.fehbg" &
           fi
 
-          # 8. Applet de Rede (após importar DISPLAY)
+          # 8. Applet de Rede, Bluetooth, NumLock e bloqueio automático (xss-lock)
           ${pkgs.networkmanagerapplet}/bin/nm-applet --sm-disable &
+          if command -v blueman-applet >/dev/null 2>&1; then
+            pkill -x blueman-applet || true
+            blueman-applet &
+          fi
+          if command -v numlockx >/dev/null 2>&1; then
+            numlockx on 2>/dev/null || true
+          fi
+          if command -v xss-lock >/dev/null 2>&1; then
+            ${pkgs.xset}/bin/xset s 600 600 +dpms dpms 600 900 1200 2>/dev/null || true
+            pkill -x xss-lock || true
+            if command -v betterlockscreen >/dev/null 2>&1; then
+              xss-lock --transfer-sleep-lock -- betterlockscreen -l -- --nofork &
+            elif command -v i3lock >/dev/null 2>&1; then
+              xss-lock --transfer-sleep-lock -- i3lock -n -c 1e1e2e &
+            fi
+          fi
 
           # Configurar Touchpad vs Mouse declarativamente:
           # - Touchpad: Natural Scrolling, Tapping, Clickfinger, Perfil de Aceleração e Velocidade do Ponteiro
