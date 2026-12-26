@@ -6,11 +6,11 @@
 }:
 let
   inherit (lib) mkEnableOption mkIf;
-  cfg = config.system.console.options;
+  cfg = config.system.console;
 in
 {
   options = {
-    system.console.options = {
+    system.console = {
       enable = mkEnableOption "Enable console support";
     };
   };

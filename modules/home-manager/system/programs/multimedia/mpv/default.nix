@@ -3,7 +3,7 @@
   lib,
   pkgs,
   desktop ? null,
-  nixGLWrapper ? (x: x),
+  nixGLWrapper ? lib.id,
   osConfig ? null,
   ...
 }:

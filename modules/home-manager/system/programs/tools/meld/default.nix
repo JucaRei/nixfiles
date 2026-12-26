@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  nixGLWrapper ? lib.id,
   ...
 }:
 let
@@ -20,7 +21,7 @@ in
 
   config = mkIf cfg.enable {
     home = {
-      packages = [ pkgs.meld ];
+      packages = [ (nixGLWrapper pkgs.meld) ];
     };
 
     # User specific dconf settings; only intended as override for NixOS dconf profile user database

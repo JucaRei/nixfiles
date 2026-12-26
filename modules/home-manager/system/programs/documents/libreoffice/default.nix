@@ -2,7 +2,7 @@
   config,
   lib,
   pkgs,
-  nixGLWrapper ? (x: x),
+  nixGLWrapper ? lib.id,
   ...
 }:
 let

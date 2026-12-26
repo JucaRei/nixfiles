@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  nixGLWrapper ? lib.id,
   ...
 }:
 let
@@ -34,7 +35,7 @@ in
     programs = {
       zathura = {
         enable = true;
-        package = pkgs.zathura;
+        package = nixGLWrapper pkgs.zathura;
         options = {
           selection-clipboard = "clipboard";
           adjust-open = "best-fit"; # "width";

@@ -9,7 +9,6 @@ in
       enable = lib.my.mkBool false "Enable ssh configs.";
 
       identityFiles = lib.my.mkListOf lib.types.str [
-        "~/.ssh/nitro"
         "~/.ssh/id_ed25519"
         "~/.ssh/id_rsa"
       ] "SSH IdentityFiles to load by default.";

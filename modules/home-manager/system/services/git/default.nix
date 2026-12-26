@@ -13,7 +13,7 @@ in
       userEmail = lib.my.mkStr "" "The default email.";
 
       signingKey =
-        lib.my.mkOpt (lib.types.nullOr lib.types.str) "~/.ssh/nitro.pub"
+        lib.my.mkOpt (lib.types.nullOr lib.types.str) null
           "Path to the SSH public key or GPG key ID used to sign commits.";
 
       signByDefault = lib.my.mkBool true "Whether to sign commits by default.";

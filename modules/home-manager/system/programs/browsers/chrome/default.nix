@@ -3,7 +3,7 @@
   lib,
   pkgs,
   osConfig ? null,
-  nixGLWrapper ? (x: x),
+  nixGLWrapper ? lib.id,
   ...
 }:
 let

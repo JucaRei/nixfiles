@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   desktop,
@@ -15,6 +16,8 @@ in
     ++ lib.optionals (desktopEnv != null && builtins.pathExists (./. + "/environments/${desktopEnv}")) [
       (./. + "/environments/${desktopEnv}")
     ];
+
+  options.desktop.fixSuspend.enable = lib.my.mkBool false "Disable ACPI GPP0 wakeup source to fix immediate resume on affected AMD boards.";
 
   config = mkIf isWorkstation {
     environment = {
@@ -100,7 +103,7 @@ in
 
     systemd = {
       services = {
-        fixSuspend = {
+        fixSuspend = mkIf config.desktop.fixSuspend.enable {
           enable = true;
           description = "Fix immediate wakeup on suspend/hibernate";
           serviceConfig = {

@@ -4,6 +4,7 @@
   pkgs,
   inputs,
   desktop ? null,
+  nixGLWrapper ? lib.id,
   ...
 }:
 let
@@ -92,7 +93,7 @@ in
     home.packages =
       sets.wayland
       ++ (with pkgs; [
-        mangoPkg
+        (nixGLWrapper mangoPkg)
         mangoReload
         mangoToggleOuterGaps
         mangoLayoutSwitcher

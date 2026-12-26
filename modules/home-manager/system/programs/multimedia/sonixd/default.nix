@@ -2,6 +2,7 @@
   pkgs,
   config,
   lib,
+  nixGLWrapper ? lib.id,
   ...
 }:
 let
@@ -14,7 +15,7 @@ in
   };
   config = mkIf cfg.enable {
     home.packages = with pkgs; [
-      sonixd # frontend for subsonic compatible servers
+      (nixGLWrapper sonixd) # frontend for subsonic compatible servers
       # clementine
       sox # sample rate converter and spectrograms generator
       easytag # view and edit tags for various audio files
