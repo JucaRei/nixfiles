@@ -1,12 +1,13 @@
 {
+  config,
   lib,
   ...
 }:
 let
-  inherit (lib) mkDefault;
+  inherit (lib) mkDefault mkIf;
 in
 {
-  config = {
+  config = mkIf (!config.virtualisation.hypervGuest.enable) {
     services.qemuGuest.enable = mkDefault true;
     services.spice-vdagentd.enable = mkDefault true;
   };

@@ -17,33 +17,42 @@
 let
   inherit (lib) mkIf mkDefault optionals;
   # ISO host routing: hardware-specific ISOs (iso-rocinante) have their own
-  # host directory; generic ISOs (iso-xfce4, iso-gnome, etc.) share hosts/iso/
-  hostDir =
-    if isISO && builtins.pathExists (./. + "/hosts/${hostname}") then
-      ./. + "/hosts/${hostname}/default.nix"
+  # host directory; generic ISOs (iso-xfce4, iso-bspwm, etc.) share hosts/iso/
+  hostPath = ./. + "/hosts/${hostname}";
+  hostModules =
+    if isISO && builtins.pathExists hostPath then
+      [ (hostPath + "/default.nix") ]
     else if isISO then
-      ./hosts/iso/default.nix
+      [ ./hosts/iso/default.nix ]
+    else if builtins.pathExists (hostPath + "/default.nix") then
+      [ (hostPath + "/default.nix") ]
     else
-      ./. + "/hosts/${hostname}/default.nix";
+      builtins.filter builtins.pathExists [
+        (hostPath + "/settings.nix")
+        (hostPath + "/apps.nix")
+        (hostPath + "/avancado.nix")
+        (hostPath + "/hardware-configuration.nix")
+      ];
 in
 {
-  imports = [
-    hostDir
-    ./users
-    ../modules/nixos
-    (modulesPath + "/installer/scan/not-detected.nix")
-  ]
-  ++ lib.optional isWorkstation ../profiles/nixos/desktop.nix
-  ++ lib.optional (!isWorkstation) ../profiles/nixos/server.nix
-  ++ lib.optional isVM ../profiles/nixos/vm.nix
-  ++ [
-    inputs.nur.modules.nixos.default
-    inputs.disko.nixosModules.disko
-    inputs.nixos-hardware.nixosModules.common-pc-ssd
-    inputs.nixos-hardware.nixosModules.common-pc
-    inputs.nix-flatpak.nixosModules.nix-flatpak
-    inputs.nix-index-database.nixosModules.nix-index
-  ];
+  imports =
+    hostModules
+    ++ [
+      ./users
+      ../modules/nixos
+      (modulesPath + "/installer/scan/not-detected.nix")
+    ]
+    ++ lib.optional isWorkstation ../profiles/nixos/desktop.nix
+    ++ lib.optional (!isWorkstation) ../profiles/nixos/server.nix
+    ++ lib.optional isVM ../profiles/nixos/vm.nix
+    ++ [
+      inputs.nur.modules.nixos.default
+      inputs.disko.nixosModules.disko
+      inputs.nixos-hardware.nixosModules.common-pc-ssd
+      inputs.nixos-hardware.nixosModules.common-pc
+      inputs.nix-flatpak.nixosModules.nix-flatpak
+      inputs.nix-index-database.nixosModules.nix-index
+    ];
 
   config = {
     assertions = [
@@ -56,6 +65,9 @@ in
         message = "hosts.nix: Ambiente gráfico '${toString desktop}' não suportado para o host '${hostname}'. Ambientes válidos: ${lib.concatStringsSep ", " (builtins.attrNames lib.my.desktops.supported)} (ou null). Edite 'desktop = \"...\"' em hosts.nix.";
       }
     ];
+
+    # --- Hostname default from hosts.nix ---
+    networking.hostName = mkDefault hostname;
 
     # --- Localization & Language ---
     i18n = {

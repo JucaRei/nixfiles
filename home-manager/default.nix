@@ -15,6 +15,19 @@
 let
   inherit (pkgs.stdenv) isDarwin;
   inherit (lib) optionals;
+  hmHostDir = ./. + "/hosts/${hostname}";
+  hostModules =
+    if !isNixOS && builtins.pathExists hmHostDir then
+      if builtins.pathExists (hmHostDir + "/default.nix") then
+        [ hmHostDir ]
+      else
+        builtins.filter builtins.pathExists [
+          (hmHostDir + "/settings.nix")
+          (hmHostDir + "/apps.nix")
+          (hmHostDir + "/avancado.nix")
+        ]
+    else
+      [ ];
 in
 {
   imports = [
@@ -28,7 +41,7 @@ in
   ++ lib.optional isWorkstation ../profiles/home/workstation.nix
   ++ lib.optional (!isWorkstation) ../profiles/home/minimal.nix
   ++ lib.optional isVM ../profiles/home/vm.nix
-  ++ lib.optional (!isNixOS && builtins.pathExists (./. + "/hosts/${hostname}")) ./hosts/${hostname}
+  ++ hostModules
   ++ lib.optional (isNixOS && builtins.pathExists (../nixos/hosts + "/${hostname}/home.nix")) (
     ../nixos/hosts + "/${hostname}/home.nix"
   );

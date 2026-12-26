@@ -12,10 +12,12 @@ in
 {
   config = {
     desktop = {
-      modifierKey = mkDefault "Alt";
+      modifierKey = mkDefault "Super";
 
       theme = {
         enable = mkDefault true;
+        name = mkDefault "catppuccin-mocha";
+        accent = mkDefault "blue";
       };
 
       wallpaper = {

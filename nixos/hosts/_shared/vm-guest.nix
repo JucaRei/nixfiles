@@ -52,7 +52,6 @@ in
         "nowatchdog"
         "transparent_hugepage=madvise"
         "elevator=none"
-        "video=hyperv_fb:1920x1080"
       ];
 
       kernel.sysctl = {

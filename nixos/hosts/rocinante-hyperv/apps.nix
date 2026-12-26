@@ -9,7 +9,6 @@
       "ffmpeg"
       "mesa-demos"
       "lm_sensors"
-      "spice-vdagent"
     ];
 
     gui = [ ];

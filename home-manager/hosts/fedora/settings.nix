@@ -1,44 +1,18 @@
+# Padrões (catppuccin-mocha, accent blue, Super, ~/Pictures/Wallpapers) vêm do perfil.
+# Declare aqui apenas o que for específico desta máquina.
 {
-  desktop = {
-    # Active desktop theme
-    # options: run  ./scripts/nx themes
-    theme.name = "catppuccin-mocha";
+  desktop.monitors = [
+    {
+      name = "eDP-1";
+      width = 1920;
+      height = 1080;
+      refresh = 60;
+      primary = true;
+    }
+  ];
 
-    # Accent color role
-    # options: red | orange | yellow | green | teal | cyan | blue | purple | pink
-    theme.accent = "blue";
-
-    # Modifier key for shortcuts
-    # options: Super | Alt
-    modifierKey = "Super";
-
-    # Wallpaper directory or image path
-    wallpaper.directory = "/home/juca/Pictures/Wallpapers";
-
-    # Monitor configuration list
-    monitors = [
-      {
-        name = "eDP-1";
-        width = 1920;
-        height = 1080;
-        refresh = 60;
-        primary = true;
-      }
-    ];
-  };
-
-  system.programs = {
-    console = {
-      bat.enable = true;
-      eza.enable = true;
-    };
-    editors.vscode = {
-      enable = true;
-      enableConfigurableSettings = true;
-    };
-    terminal = {
-      enable = true;
-      name = "alacritty";
-    };
+  system.programs.editors.vscode = {
+    enable = true;
+    enableConfigurableSettings = true;
   };
 }

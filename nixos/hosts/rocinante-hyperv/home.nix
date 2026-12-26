@@ -1,6 +1,4 @@
 {
-  config,
-  lib,
   pkgs,
   ...
 }:
@@ -18,16 +16,7 @@
       animations.enable = false;
     };
 
-    programs = {
-      antigravity-cli.enable = true;
-
-      # Adiciona a extensão Continue (Chat + Autocomplete com Gemini) no VS Code do Hyper-V
-      vscode.profiles.default.extensions = lib.mkIf config.system.programs.editors.vscode.enable (
-        pkgs.nix4vscode.forVscode [
-          "Continue.continue"
-        ]
-      );
-    };
+    programs.antigravity-cli.enable = true;
 
     home.packages = [
       pkgs.direnv
