@@ -20,14 +20,7 @@
         enable = lib.mkDefault true;
         name = lib.mkDefault "alacritty";
       };
-      file-manager = {
-        default = lib.mkDefault "thunar";
-        thunar.enable = lib.mkDefault (
-          !config.system.programs.file-manager.nautilus.enable
-          && !config.system.programs.file-manager.nemo.enable
-          && !config.system.programs.file-manager.pcmanfm.enable
-        );
-      };
+      file-manager.default = lib.mkDefault "thunar";
       tools.flameshot.enable = true;
       documents.zathura.enable = true;
     };
@@ -44,9 +37,13 @@
       pkgs.cantarell-fonts
     ];
 
-    xresources.properties = {
-      "Xcursor.theme" = config.desktop.theme.cursor.name;
-      "Xcursor.size" = config.desktop.theme.cursor.size;
+    xdg.mimeApps.defaultApplications = {
+      "image/png" = [ "sxiv.desktop" ];
+      "image/jpeg" = [ "sxiv.desktop" ];
+      "image/jpg" = [ "sxiv.desktop" ];
+      "image/gif" = [ "sxiv.desktop" ];
+      "image/webp" = [ "sxiv.desktop" ];
+      "image/bmp" = [ "sxiv.desktop" ];
     };
   };
 }

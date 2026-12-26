@@ -45,23 +45,14 @@ in
         "/share/desktop-directories"
       ];
       systemPackages = with pkgs; [
-        # Window manager básico e fallback no nível do sistema
+        # Window manager básico, polkit e locker no nível do sistema (demais apps vêm do Home Manager)
         dmenu
         slstatus
-
-        # Autenticação e Polkit
         polkit_gnome
-
-        # Bloqueador de tela X11 (Betterlockscreen + i3lock-color)
         betterlockscreen
         i3lock-color
-
-        # Utilitários X11
         brightnessctl
-        libnotify
         networkmanagerapplet
-        feh
-        picom
       ];
     };
 

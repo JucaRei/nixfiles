@@ -34,35 +34,12 @@ in
         "/share/desktop-directories"
       ];
       systemPackages = with pkgs; [
-        # Window manager & hotkeys
+        # Sessão fallback e autenticação no nível do sistema (demais apps vêm do Home Manager)
         bspwm
         sxhkd
-        polybar
-        rofi
-        picom
-        dunst
-        feh
-
-        # Authentication & Polkit
         polkit_gnome
-
-        # Audio & Volume
-        pavucontrol # Controle de volume GUI
-        pamixer # Controle de volume CLI
-        playerctl
-
-        # Utilities
         brightnessctl
-        flameshot
-        xclip
-        xsel
-        xdotool
-        libnotify
         networkmanagerapplet
-
-        # Terminal & File manager
-        alacritty
-        thunar
       ];
     };
 

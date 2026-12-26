@@ -38,23 +38,7 @@ in
 {
   options.desktop.xfce4 = {
     modifierKey =
-      lib.my.mkEnum
-        [
-          "Super"
-          "Alt"
-          "Ctrl"
-          "super"
-          "alt"
-          "ctrl"
-          "SUPER"
-          "ALT"
-          "CTRL"
-          "Mod4"
-          "Mod1"
-          "mod4"
-          "mod1"
-        ]
-        (config.desktop.modifierKey or "Super")
+      lib.my.mkEnum lib.my.desktopTypes.modifierKeys (config.desktop.modifierKey or "Super")
         ''
           Tecla modificadora principal (Super Key / Mod Key) para o XFCE4.
           Padrão herda de desktop.modifierKey ("Super").
@@ -64,15 +48,6 @@ in
   config = mkIf (desktop == "xfce4") {
     desktop.display-servers.backend = "x11";
     desktop.theme.xsettingsd.enable = lib.mkDefault true;
-
-    # --- Programas Padrão do XFCE ---
-    system.programs = {
-      file-manager.thunar.enable = lib.mkDefault (
-        !config.system.programs.file-manager.nautilus.enable
-        && !config.system.programs.file-manager.nemo.enable
-        && !config.system.programs.file-manager.pcmanfm.enable
-      );
-    };
 
     # --- Configurações Declarativas do XFCE (Xfconf) ---
     xfconf.settings = {

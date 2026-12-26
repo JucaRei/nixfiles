@@ -59,6 +59,13 @@ in
   config = mkIf isWorkstation {
     desktop.theme.enable = lib.mkDefault true;
 
+    # Fallback único de gerenciador de arquivos para todos os ambientes desktop
+    system.programs.file-manager.thunar.enable = lib.mkDefault (
+      !config.system.programs.file-manager.nautilus.enable
+      && !config.system.programs.file-manager.nemo.enable
+      && !config.system.programs.file-manager.pcmanfm.enable
+    );
+
     home = {
       packages =
         optionals (!isNixOS) [
@@ -112,14 +119,6 @@ in
     xdg = {
       mimeApps = {
         enable = true;
-        defaultApplications = lib.mkIf config.desktop.dwm.enable {
-          "image/png" = [ "sxiv.desktop" ];
-          "image/jpeg" = [ "sxiv.desktop" ];
-          "image/jpg" = [ "sxiv.desktop" ];
-          "image/gif" = [ "sxiv.desktop" ];
-          "image/webp" = [ "sxiv.desktop" ];
-          "image/bmp" = [ "sxiv.desktop" ];
-        };
       };
       mime.enable = true;
       systemDirs = {
