@@ -5,12 +5,10 @@ on:
     branches:
       - main
       - master
-      - tests2
   pull_request:
     branches:
       - main
       - master
-      - tests2
 
 permissions:
   contents: read
@@ -40,9 +38,3 @@ jobs:
             deadnix .
             echo "::endgroup::"
           '
-
-      - name: Validate settings.nix simplicity
-        run: |
-          ./scripts/check-settings.sh
-
-

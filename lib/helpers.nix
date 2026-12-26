@@ -291,6 +291,7 @@ let
               }
               ''
                 find ${self} -name "*.sh" -not -path "*/.git/*" -exec shellcheck {} +
+                shellcheck ${self}/scripts/nx ${self}/scripts/nix-capped
                 touch $out
               '';
 

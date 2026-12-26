@@ -27,10 +27,12 @@
 ## 🗂️ Ficheiros Relevantes
 
 | Ficheiro | Papel |
-| [`default.nix`](./default.nix) | Configuração principal do host |
-| [`filesystem.nix`](./filesystem.nix) | Montagens BTRFS e swap partition (sem EFI em legacy) |
-| [`disko-legacy.nix`](./disko-legacy.nix) | Particionamento declarativo MBR (msdos) puro para BIOS/CSM |
-| [`disko.nix`](./disko.nix) | Particionamento GPT anterior (referência) |
+|---|---|
+| [`settings.nix`](./settings.nix) | Ajustes principais declarativos (monitor) |
+| [`apps.nix`](./apps.nix) | Programas instalados via `my.apps` |
+| [`avancado.nix`](./avancado.nix) | Configurações avançadas do sistema e `specialisation` |
+| [`hardware-macbook.nix`](./hardware-macbook.nix) | Hardware específico do MacBook Pro 4,1 |
+| [`lib/disk/btrfs.nix`](../../../lib/disk/btrfs.nix) | Helper declarativo Disko/BTRFS (substitui antigos `disko*.nix` e `filesystem.nix`) |
 | [`modules/nixos/hardware/graphics/cards/nvidia-legacy/default.nix`](../../../modules/nixos/hardware/graphics/cards/nvidia-legacy/default.nix) | Módulo do driver NVIDIA 340 Legacy (ativado pela `specialisation`) |
 
 ---

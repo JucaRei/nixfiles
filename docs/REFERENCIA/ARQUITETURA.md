@@ -130,7 +130,7 @@ Conforme declarado em `hosts.nix` sob `home`:
   Executa a suíte de testes declarada no `flake.nix` (`checks`), garantindo que a sintaxe, módulos e pacotes de ativação avaliam sem erros.
 
 - **`nix fmt`**
-  Formata todos os arquivos `.nix` do repositório usando a ferramenta padronizada (`nixpkgs-fmt`).
+  Formata todos os arquivos `.nix` do repositório usando a ferramenta padronizada (`nixfmt`).
 
 ### 🔄 Atualizações de Dependências
 
@@ -189,12 +189,12 @@ Neste repositório, novos computadores são registrados de forma centralizada em
 3. Aplique com `home-manager switch --flake .#juca@minhamaquina`.
 
 ### Adicionar uma nova máquina no NixOS
-1. Crie uma pasta `nixos/hosts/minhamaquina/` contendo `default.nix` e `hardware-configuration.nix`.
+1. Crie uma pasta `nixos/hosts/minhamaquina/` contendo `settings.nix`, `apps.nix` e `hardware-configuration.nix` (o `default.nix` é opcional e auto-carregado).
 2. Adicione a entrada em `hosts.nix` sob `nixos`:
    ```nix
    minhamaquina = {
      desktop = "dwm"; # ou bspwm, mangowm, xfce4, etc.
-     stateVersion = "24.11";
+     stateVersion = "26.05";
    };
    ```
 3. Aplique com `sudo nixos-rebuild switch --flake .#minhamaquina`.

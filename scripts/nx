@@ -7,7 +7,37 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+resolve_repo_dir() {
+  if [ -n "${NX_REPO:-}" ] && [ -f "$NX_REPO/hosts.nix" ]; then
+    printf '%s\n' "$NX_REPO"
+    return
+  fi
+
+  local script_parent
+  script_parent="$(cd "$SCRIPT_DIR/.." && pwd)"
+  if [[ "$SCRIPT_DIR" != /nix/store/* ]] && [ -f "$script_parent/hosts.nix" ]; then
+    printf '%s\n' "$script_parent"
+    return
+  fi
+
+  if command -v git >/dev/null 2>&1; then
+    local git_root
+    git_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+    if [ -n "$git_root" ] && [ -f "$git_root/hosts.nix" ]; then
+      printf '%s\n' "$git_root"
+      return
+    fi
+  fi
+
+  if [ -f "$PWD/hosts.nix" ]; then
+    printf '%s\n' "$PWD"
+    return
+  fi
+
+  printf '%s\n' "$script_parent"
+}
+
+REPO_DIR="$(resolve_repo_dir)"
 HOSTS_FILE="$REPO_DIR/hosts.nix"
 PALETTES_DIR="$REPO_DIR/modules/home-manager/desktop/theme/palettes"
 APPS_CATALOG="$REPO_DIR/data/programas.tsv"

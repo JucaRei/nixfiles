@@ -133,6 +133,9 @@ pass "apps help documenta canais"
 run_nx start >/dev/null
 pass "start reconhece máquina configurada"
 
+(cd /tmp && NX_REPO="$WORK" NX_HOST=test NX_SKIP_VALIDATE=1 bash "$WORK/scripts/nx" start >/dev/null)
+pass "nx funciona fora da raiz do repositório via NX_REPO"
+
 OUTPUT="$(run_nx iso list)"
 printf '%s\n' "$OUTPUT" | grep -q 'iso-xfce4' || fail "iso list não mostrou a ISO genérica"
 printf '%s\n' "$OUTPUT" | grep -q 'iso-console' || fail "iso list não mostrou a ISO console (null)"
