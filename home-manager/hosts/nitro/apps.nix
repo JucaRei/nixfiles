@@ -22,6 +22,7 @@
       "rustdesk"
       "obsidian"
       "opencode-desktop"
+      "feishin"
     ];
   };
 }
