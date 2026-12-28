@@ -157,7 +157,17 @@
   }
   {
     name = "brave";
-    enabled = config.system.programs.browsers.brave.enable or false;
+    # brave/brave-origin entram pelo módulo Chromium (system.programs.browsers.chromium.version);
+    # sem isto, o cleanup trataria ~/.config/BraveSoftware como órfão.
+    enabled =
+      (config.system.programs.browsers.brave.enable or false)
+      || (
+        (config.system.programs.browsers.chromium.enable or false)
+        && builtins.elem (config.system.programs.browsers.chromium.version or "") [
+          "brave"
+          "brave-origin"
+        ]
+      );
     configs = [ "$HOME/.config/BraveSoftware" ];
     caches = [ "$HOME/.cache/BraveSoftware" ];
     data = [ ];

@@ -23,6 +23,7 @@
       "obsidian"
       "opencode-desktop"
       "feishin"
+      "pear-desktop"
     ];
   };
 }

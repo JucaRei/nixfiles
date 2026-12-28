@@ -21,21 +21,25 @@ let
       else
         "firefox"
     ))
-    ++ (lib.optional cfgBrowsers.chromium.enable (
-      let
-        ver = cfgBrowsers.chromium.version or "chromium";
-      in
+    ++ lib.concatMap (
+      ver:
       if ver == "brave" then
-        "brave"
+        [ "brave" ]
       else if ver == "google-chrome" then
-        "google-chrome"
+        [ "google-chrome" ]
       else if ver == "vivaldi" then
-        "vivaldi"
+        [ "vivaldi" ]
       else if ver == "edge" then
-        "microsoft-edge"
+        [ "microsoft-edge" ]
+      # Brave Origin fica fora do PSD: o perfil real
+      # (BraveSoftware/Brave-Origin) permanece em disco. Mapeá-lo para
+      # "chromium" criava um perfil zumbi em ~/.config/chromium (tmpfs)
+      # sincronizado a cada switch.
+      else if ver == "brave-origin" then
+        [ ]
       else
-        "chromium"
-    ));
+        [ "chromium" ]
+    ) (lib.optional cfgBrowsers.chromium.enable (cfgBrowsers.chromium.version or "chromium"));
 
   activeBrowsers = if cfg.browsers != [ ] then cfg.browsers else autoDetectedBrowsers;
 

@@ -45,6 +45,40 @@ in
       );
     };
 
+    # Brave Origin: o HM não reconhece o pacote (pname do wrapper nixGL não está
+    # em supportedBrowsers) e gravaria extensões/native-messaging em
+    # ~/.config/chromium — pasta que o binário nunca lê e que o PSD transforma
+    # em symlink para tmpfs (estado perdido a cada switch). Declarar os arquivos
+    # direto no perfil real do Brave Origin.
+    xdg.configFile = mkIf (cfg.version == "brave-origin") (
+      let
+        extJson = builtins.toJSON {
+          external_update_url = "https://clients2.google.com/service/update2/crx";
+        };
+        nativeHostsJoined = pkgs.symlinkJoin {
+          name = "brave-origin-native-messaging-hosts";
+          paths = with pkgs; [
+            bukubrow
+            ff2mpv-rust
+          ];
+        };
+      in
+      {
+        "BraveSoftware/Brave-Origin/External Extensions/cjpalhdlnbpafiamejdnhcphjbkeiagm.json".text =
+          extJson;
+        "BraveSoftware/Brave-Origin/External Extensions/ibplnjkanclpjokhdolnendpplpjiace.json".text =
+          extJson;
+        "BraveSoftware/Brave-Origin/External Extensions/hpcmeljpfhclmddogcblpfenipkdbdfh.json".text =
+          extJson;
+        "BraveSoftware/Brave-Origin/External Extensions/pbnndmlekkboofhnbonilimejonapojg.json".text =
+          extJson;
+        "BraveSoftware/Brave-Origin/NativeMessagingHosts" = {
+          source = "${nativeHostsJoined}/etc/chromium/native-messaging-hosts";
+          recursive = true;
+        };
+      }
+    );
+
     programs.chromium = {
       enable = true;
       package =
@@ -100,17 +134,23 @@ in
         "--enable-features=VaapiVideoDecoder"
       ];
 
-      extensions = [
+      # No brave-origin estes arquivos vão para BraveSoftware/Brave-Origin
+      # (ver xdg.configFile acima); aqui ficam vazios para o HM não escrever
+      # em ~/.config/chromium.
+      extensions = optionals (cfg.version != "brave-origin") [
         "cjpalhdlnbpafiamejdnhcphjbkeiagm" # uBlock Origin
         "ibplnjkanclpjokhdolnendpplpjiace" # simple translate
         "hpcmeljpfhclmddogcblpfenipkdbdfh" # Tokyo Night Storm
         "pbnndmlekkboofhnbonilimejonapojg" # Midnight Lizard
       ];
 
-      nativeMessagingHosts = with pkgs; [
-        bukubrow
-        ff2mpv-rust
-      ];
+      nativeMessagingHosts = optionals (cfg.version != "brave-origin") (
+        with pkgs;
+        [
+          bukubrow
+          ff2mpv-rust
+        ]
+      );
     };
   };
 }
