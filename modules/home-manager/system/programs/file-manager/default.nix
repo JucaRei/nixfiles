@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  osConfig ? null,
   ...
 }:
 let
@@ -11,6 +12,21 @@ let
     mkIf
     mkMerge
     ;
+
+  isNixOS = osConfig != null;
+
+  # Em hosts standalone (Debian/Fedora), o NSS do sistema pode não ter
+  # libnss_mdns4_minimal instalada. O GVfs resolve nomes .local pelo DNS-SD
+  # (Avahi) e o backend SMB precisa do NSS para chegar ao IPv4 anunciado.
+  # Injetar libnss_mdns apenas no LD_LIBRARY_PATH do gvfsd (e seus filhos)
+  # mantém a resolução .local funcionando sem editar /etc/nsswitch.conf.
+  gvfsdNssMdns = pkgs.writeShellApplication {
+    name = "gvfsd-nss-mdns";
+    text = ''
+      export LD_LIBRARY_PATH="${pkgs.nssmdns}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      exec ${pkgs.gvfs}/libexec/gvfsd "$@"
+    '';
+  };
 
   cfg = config.system.programs.file-manager;
   cfgNautilus = config.system.programs.file-manager.nautilus or { enable = false; };
@@ -184,29 +200,54 @@ in
           "L+ %h/Templates - - - - .local/share/templates"
         ];
 
-        services.gvfs-fuse = {
-          Unit = {
-            Description = "Virtual filesystem service - GNOME FUSE daemon";
-            After = [ "gvfs-daemon.service" ];
-            PartOf = [ "default.target" ];
-            StartLimitIntervalSec = 60;
-            StartLimitBurst = 3;
+        services = {
+          gvfs-daemon = mkIf (!isNixOS) {
+            Unit = {
+              Description = "Virtual filesystem service (GVfs com NSS mDNS)";
+              PartOf = [ "graphical-session.target" ];
+            };
+            Service = {
+              ExecStart = "${gvfsdNssMdns}/bin/gvfsd-nss-mdns";
+              Type = "dbus";
+              BusName = "org.gtk.vfs.Daemon";
+              Slice = "session.slice";
+            };
           };
-          Service = {
-            Type = "simple";
-            Environment = [
-              "PATH=/run/wrappers/bin:/usr/bin:/bin:${pkgs.fuse3}/bin"
-            ];
-            ExecStartPre = "-/bin/sh -c 'fusermount3 -u -z %t/gvfs 2>/dev/null || fusermount -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount3 -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount -u -z %t/gvfs 2>/dev/null || true; mkdir -p %t/gvfs'";
-            ExecStart = "${pkgs.gvfs}/libexec/gvfsd-fuse -f %t/gvfs";
-            ExecStop = "-/bin/sh -c 'fusermount3 -u -z %t/gvfs 2>/dev/null || fusermount -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount3 -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount -u -z %t/gvfs 2>/dev/null || true'";
-            Restart = "on-failure";
-            RestartSec = 10;
-          };
-          Install = {
-            WantedBy = [ "default.target" ];
+
+          gvfs-fuse = {
+            Unit = {
+              Description = "Virtual filesystem service - GNOME FUSE daemon";
+              After = [ "gvfs-daemon.service" ];
+              PartOf = [ "default.target" ];
+              StartLimitIntervalSec = 60;
+              StartLimitBurst = 3;
+            };
+            Service = {
+              Type = "simple";
+              Environment = [
+                "PATH=/run/wrappers/bin:/usr/bin:/bin:${pkgs.fuse3}/bin"
+              ];
+              ExecStartPre = "-/bin/sh -c 'fusermount3 -u -z %t/gvfs 2>/dev/null || fusermount -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount3 -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount -u -z %t/gvfs 2>/dev/null || true; mkdir -p %t/gvfs'";
+              ExecStart = "${pkgs.gvfs}/libexec/gvfsd-fuse -f %t/gvfs";
+              ExecStop = "-/bin/sh -c 'fusermount3 -u -z %t/gvfs 2>/dev/null || fusermount -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount3 -u -z %t/gvfs 2>/dev/null || /usr/bin/fusermount -u -z %t/gvfs 2>/dev/null || true'";
+              Restart = "on-failure";
+              RestartSec = 10;
+            };
+            Install = {
+              WantedBy = [ "default.target" ];
+            };
           };
         };
+      };
+
+      # Garante que a ativação D-Bus direta do gvfsd também use o wrapper com NSS mDNS
+      xdg.dataFile = mkIf (!isNixOS) {
+        "dbus-1/services/org.gtk.vfs.Daemon.service".text = ''
+          [D-BUS Service]
+          Name=org.gtk.vfs.Daemon
+          Exec=${gvfsdNssMdns}/bin/gvfsd-nss-mdns
+          SystemdService=gvfs-daemon.service
+        '';
       };
     })
     (mkIf (cfg.enableThumbnails && anyFMEnabled) {
