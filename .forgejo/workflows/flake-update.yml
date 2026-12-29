@@ -15,7 +15,7 @@ jobs:
     name: Update flake.lock (${{ matrix.branch }})
     runs-on: nix
     container:
-      image: docker.io/nixos/nix:latest
+      image: docker.io/nixos/nix:2.34.9
       volumes:
         - forgejo-nix-store:/nix
     strategy:
