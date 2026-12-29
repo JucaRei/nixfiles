@@ -332,12 +332,12 @@ in
             exec_once=${pkgs.dunst}/bin/dunst
             exec_once=${pkgs.hypridle}/bin/hypridle
             exec_once=${pkgs.hyprpaper}/bin/hyprpaper
+            exec_once=${pkgs.blueman}/bin/blueman-applet
           ''
       }
       exec_once=${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1
       exec_once=${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${pkgs.cliphist}/bin/cliphist store
       exec_once=${pkgs.wl-clipboard}/bin/wl-paste --type image --watch ${pkgs.cliphist}/bin/cliphist store
-      exec_once=${pkgs.blueman}/bin/blueman-applet
 
       ${import ./_mango-binds.nix {
         inherit

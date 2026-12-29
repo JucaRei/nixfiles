@@ -73,7 +73,7 @@
     type = "custom/script";
     exec = "${scripts.minimizedScript}";
     interval = 1;
-    format = "%{A1:${pkgs.bspwm}/bin/bspc node any.hidden.local -g hidden=off -f:}%{A3:${scripts.restoreMenuScript}:}<label>%{A}%{A}";
+    format = "<label>";
     format-background = colors.transparent;
     format-foreground = colors.peach;
     label = "%output%";

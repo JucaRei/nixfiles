@@ -51,7 +51,7 @@
     type = "custom/script";
     exec = "${scripts.bluetoothScript}";
     interval = 3;
-    format = "%{A1:${scripts.rofiBluetoothMenu}:}%{A2:${pkgs.blueman}/bin/blueman-manager:}%{A3:${scripts.rofiBluetoothMenu} --toggle:}%{A4:${scripts.rofiBluetoothMenu} --scan:}%{A5:${scripts.rofiBluetoothMenu} --scan:}<label>%{A}%{A}%{A}%{A}%{A}";
+    format = "<label>";
     label = "%output%";
     label-padding = 1;
     label-foreground = colors.sapphire;

@@ -157,7 +157,7 @@
   # --- Botão Power Menu ---
   "module/powermenu" = {
     type = "custom/text";
-    format = "%{A1:${scripts.rofiPowerMenu}:}<label>%{A}";
+    format = "<label>";
     label = "󰐥";
     label-font = 4;
     label-foreground = colors.red;

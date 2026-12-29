@@ -78,7 +78,9 @@ rec {
       pkgs.gnused
       pkgs.xprop
     ];
-    runtimeEnv = colorEnv;
+    runtimeEnv = colorEnv // {
+      BSPC_CMD = "${pkgs.bspwm}/bin/bspc";
+    };
     text = builtins.readFile ./scripts/polybar-polywins.sh;
   };
   polywinsScript = lib.getExe polywinsScriptPkg;
@@ -102,7 +104,9 @@ rec {
       pkgs.gnused
       pkgs.playerctl
     ];
-    runtimeEnv = colorEnv;
+    runtimeEnv = colorEnv // {
+      MEDIA_CONTROL_CMD = mediaControlScript;
+    };
     text = builtins.readFile ./scripts/polybar-media.sh;
   };
   mediaScript = lib.getExe mediaScriptPkg;

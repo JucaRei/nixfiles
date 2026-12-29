@@ -11,7 +11,7 @@
     exec = "${scripts.networkScript}";
     interval = 2;
 
-    format = "%{A1:${scripts.rofiWifiMenu}:}%{A3:${pkgs.networkmanagerapplet}/bin/nm-connection-editor:}<label>%{A}%{A}";
+    format = "<label>";
     label = "%output%";
     label-foreground = colors.text;
     label-padding = 1;

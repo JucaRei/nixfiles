@@ -339,7 +339,6 @@ in
             "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1"
             "${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${pkgs.cliphist}/bin/cliphist store"
             "${pkgs.wl-clipboard}/bin/wl-paste --type image --watch ${pkgs.cliphist}/bin/cliphist store"
-            "${pkgs.blueman}/bin/blueman-applet"
           ]
           ++ (
             if isNoctalia then
@@ -351,6 +350,7 @@ in
                 "${pkgs.waybar}/bin/waybar"
                 "${pkgs.dunst}/bin/dunst"
                 "${pkgs.hypridle}/bin/hypridle"
+                "${pkgs.blueman}/bin/blueman-applet"
               ]
           );
 

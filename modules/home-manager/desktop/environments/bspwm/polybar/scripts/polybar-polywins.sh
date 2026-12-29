@@ -119,15 +119,16 @@ monitor="${MONITOR:-}"
           is_hidden=true
         fi
 
+        bspc_cmd="${BSPC_CMD:-bspc}"
         if [ "$is_focused" = true ]; then
-          act_left="bspc node $wid -g hidden=on"
+          act_left="$bspc_cmd node $wid -g hidden=on"
         elif [ "$is_hidden" = true ]; then
-          act_left="bspc node $wid -g hidden=off -f"
+          act_left="$bspc_cmd node $wid -g hidden=off -f"
         else
-          act_left="bspc node $wid -f"
+          act_left="$bspc_cmd node $wid -f"
         fi
-        act_mid="bspc node $wid -c"
-        act_right="bspc node $wid -t ~floating"
+        act_mid="$bspc_cmd node $wid -c"
+        act_right="$bspc_cmd node $wid -t ~floating"
 
         if [ "$is_hidden" = true ]; then
           item="%{A1:$act_left:}%{A2:$act_mid:}%{A3:$act_right:}%{F${COLOR_PEACH:-}}󰖯 %{F${COLOR_SURFACE2:-}}$icon $display_name%{F-}%{A}%{A}%{A}"
