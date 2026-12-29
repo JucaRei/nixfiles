@@ -20,7 +20,7 @@ jobs:
     name: Flake Check (${{ github.ref_name }})
     runs-on: nix
     container:
-      image: docker.io/nixos/nix:latest
+      image: docker.io/nixos/nix:2.34.9
       volumes:
         - forgejo-nix-store:/nix
     env:
