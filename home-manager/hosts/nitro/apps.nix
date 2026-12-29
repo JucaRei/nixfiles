@@ -12,7 +12,7 @@
     cli = [
       "intel-media-driver"
       "scrcpy"
-      "solaar"
+      # "solaar"
       "sshfs"
     ];
 

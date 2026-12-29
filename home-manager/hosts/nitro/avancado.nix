@@ -179,24 +179,25 @@
       };
     };
 
-    systemd.user.services.solaar = {
-      Unit = {
-        Description = "Solaar (Logitech Device Manager)";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
-      };
-      Service = {
-        ExecStart = "${pkgs.solaar}/bin/solaar --window=hide";
-        Restart = "on-failure";
-        RestartSec = 3;
-        PassEnvironment = [
-          "DISPLAY"
-          "XAUTHORITY"
-        ];
-      };
-      Install = {
-        WantedBy = [ "graphical-session.target" ];
-      };
-    };
+    # Desativado temporariamente (junto com `# "solaar"` em apps.nix)
+    # systemd.user.services.solaar = {
+    #   Unit = {
+    #     Description = "Solaar (Logitech Device Manager)";
+    #     PartOf = [ "graphical-session.target" ];
+    #     After = [ "graphical-session.target" ];
+    #   };
+    #   Service = {
+    #     ExecStart = "${pkgs.solaar}/bin/solaar --window=hide";
+    #     Restart = "on-failure";
+    #     RestartSec = 3;
+    #     PassEnvironment = [
+    #       "DISPLAY"
+    #       "XAUTHORITY"
+    #     ];
+    #   };
+    #   Install = {
+    #     WantedBy = [ "graphical-session.target" ];
+    #   };
+    # };
   };
 }
