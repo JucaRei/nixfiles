@@ -1,0 +1,4 @@
+# Ignora o resolver auto-gerado pelo `tack` (gerenciado por `tack init --resolver`)
+ignore = [
+  ".tack/default.nix",
+]

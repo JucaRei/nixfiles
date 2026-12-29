@@ -2271,8 +2271,18 @@ cmd_update() {
     esac
   done
 
-  info "Atualizando dependências no flake.lock..."
-  nix flake update "${flake_args[@]}"
+  if [ -f "$REPO_DIR/.tack/pins.toml" ]; then
+    if ! command -v tack >/dev/null 2>&1; then
+      err "Comando 'tack' não encontrado no PATH (este branch usa .tack/pins.toml)."
+      info "Use 'nix run github:manic-systems/tack -- update' ou instale o binário tack."
+      return 1
+    fi
+    info "Atualizando dependências no .tack/pins.lock.json via tack..."
+    tack update "${flake_args[@]}"
+  else
+    info "Atualizando dependências no flake.lock..."
+    nix flake update "${flake_args[@]}"
+  fi
 
   if [ "$only_flake" = false ] && [ -f "$REPO_DIR/scripts/update-pkgs.py" ] && [ "${#flake_args[@]}" -eq 0 ]; then
     echo

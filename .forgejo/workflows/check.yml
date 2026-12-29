@@ -1,14 +1,16 @@
-name: "Nix Check & Lint"
+name: "Nix Check & Lint (tack PoC)"
 
 on:
   push:
     branches:
       - main
       - tests2
+      - test/tack
   pull_request:
     branches:
       - main
       - tests2
+      - test/tack
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +19,7 @@ concurrency:
 
 jobs:
   check:
-    name: Flake Check (${{ github.ref_name }})
+    name: Tack + Flake Check (${{ github.ref_name }})
     runs-on: nix
     container:
       image: docker.io/nixos/nix:2.34.9
@@ -45,24 +47,29 @@ jobs:
           git -c http.version=HTTP/1.1 fetch --depth 1 origin "${GITHUB_SHA}"
           git checkout --detach FETCH_HEAD
 
-      - name: Flake check (low RAM)
+      - name: Non-flake smoke check (default.nix via .tack)
         run: |
           set -euo pipefail
           nix --version
-          nix flake check --keep-going --no-warn-dirty
+          nix-instantiate -A packages.x86_64-linux.nx
+          nix-instantiate -A checks.x86_64-linux.fmt
 
-      - name: Statix & Deadnix (when available in flake)
+      - name: Flake shim check (low RAM, zero flake.lock)
         run: |
           set -euo pipefail
-          if [ -f .github/workflows/check.yml ] && grep -q 'statix' .github/workflows/check.yml; then
-            nix shell --inputs-from . nixpkgs#statix nixpkgs#deadnix -c bash -c '
+          nix flake check --keep-going --no-warn-dirty
+
+      - name: Statix & Deadnix
+        run: |
+          set -euo pipefail
+          nix shell -f default.nix \
+            inputs.nixpkgs.legacyPackages.x86_64-linux.statix \
+            inputs.nixpkgs.legacyPackages.x86_64-linux.deadnix \
+            -c bash -c '
               set -euo pipefail
               statix check .
               deadnix .
             '
-          else
-            echo "Skipping statix/deadnix on this branch."
-          fi
 
       - name: Garbage collect old unused store paths if store grows
         if: always()
