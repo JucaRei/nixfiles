@@ -94,7 +94,7 @@ case "$1" in
     ret=$?
 
     if [ "$was_picom" -eq 1 ]; then
-      (picom -b >/dev/null 2>&1 || true) &
+      (${PICOM_BIN:-picom} -b >/dev/null 2>&1 || true) &
     fi
 
     [ "$ret" -eq 0 ] && notify_shot "$file"
@@ -151,11 +151,23 @@ case "$1" in
     ;;
 
       window|--win|-w)
-        # Captura a janela atualmente focada
+        # Captura a janela atualmente focada (com fallback por geometria para janelas GPU/composited)
         sleep 0.2
-        active_win=$(bspc query -N -n focused 2>/dev/null)
+        active_win=$(bspc query -N -n focused 2>/dev/null || true)
         if [ -n "$active_win" ]; then
-          maim -i "$active_win" "$file" 2>/dev/null && notify_shot "$file"
+          if maim -u -i "$active_win" "$file" 2>/dev/null; then
+            notify_shot "$file"
+          else
+            win_geo=$(bspc query -T -n focused 2>/dev/null | jq -r '
+              (.client.tiledRectangle // .client.floatingRectangle // empty)
+              | "\(.width)x\(.height)+\(.x)+\(.y)"
+            ' 2>/dev/null || true)
+            if [ -n "$win_geo" ] && [ "$win_geo" != "null" ] && maim -u -g "$win_geo" "$file" 2>/dev/null; then
+              notify_shot "$file"
+            else
+              dunstify -a "Screenshot" -u critical "Erro na Captura" "Não foi possível capturar a janela ativa." 2>/dev/null || true
+            fi
+          fi
         else
           $0 area
         fi

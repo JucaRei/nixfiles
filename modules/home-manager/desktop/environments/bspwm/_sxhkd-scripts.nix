@@ -149,6 +149,8 @@ let
         "${mod} + Print" = "${screenshotScript} menu";
         "Sys_Req" = "${screenshotScript} full";
         "shift + Sys_Req" = "${screenshotScript} area";
+        "ctrl + Sys_Req" = "${screenshotScript} window";
+        "ctrl + shift + Sys_Req" = "${screenshotScript} gif";
         "super + shift + s" = "${screenshotScript} menu";
         "${mod} + ctrl + shift + s" = "${screenshotScript} gif";
         "XF86SelectiveScreenshot" = "${screenshotScript} area";
