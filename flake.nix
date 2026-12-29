@@ -21,9 +21,11 @@
     nur.url = "github:nix-community/nur";
     nur.inputs.nixpkgs.follows = "nixpkgs-unstable";
     flake-schemas.url = "github:DeterminateSystems/flake-schemas";
-    nixos-needsreboot.url = "github:wimpysworld/nixos-needsreboot";
-    nixos-needsreboot.inputs.nixpkgs.follows = "nixpkgs";
-    nixos-needsreboot.inputs.flake-schemas.follows = "flake-schemas";
+    nixos-needsreboot = {
+      url = "github:wimpysworld/nixos-needsreboot";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-schemas.follows = "flake-schemas";
+    };
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
     nixgl.url = "github:nix-community/nixgl";
