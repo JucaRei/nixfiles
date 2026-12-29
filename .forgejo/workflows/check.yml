@@ -54,10 +54,41 @@ jobs:
           nix-instantiate -A packages.x86_64-linux.nx
           nix-instantiate -A checks.x86_64-linux.fmt
 
-      - name: Flake shim check (low RAM, zero flake.lock)
+      - name: Tack flake shim check (low RAM, per-target, zero flake.lock)
         run: |
           set -euo pipefail
-          nix flake check --keep-going --no-warn-dirty
+          FAILED=0
+
+          echo "=== Checking nixosConfigurations (1 host per process) ==="
+          for host in $(nix eval --raw --no-warn-dirty .#nixosConfigurations --apply 'x: builtins.concatStringsSep "\n" (builtins.attrNames x)'); do
+            echo "-> nixosConfigurations.${host}"
+            if ! nix eval --raw --no-warn-dirty ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath"; then
+              echo "FAIL: nixosConfigurations.${host}"
+              FAILED=1
+            fi
+            echo ""
+          done
+
+          echo "=== Building checks.x86_64-linux (1 check per process) ==="
+          for chk in $(nix eval --raw --no-warn-dirty .#checks.x86_64-linux --apply 'x: builtins.concatStringsSep "\n" (builtins.attrNames x)'); do
+            echo "-> checks.x86_64-linux.${chk}"
+            if ! nix build --no-link --no-warn-dirty ".#checks.x86_64-linux.${chk}"; then
+              echo "FAIL: checks.x86_64-linux.${chk}"
+              FAILED=1
+            fi
+          done
+
+          echo "=== Evaluating devShells, formatter and packages ==="
+          nix eval --raw --no-warn-dirty .#devShells.x86_64-linux.default.drvPath && echo ""
+          nix eval --raw --no-warn-dirty .#formatter.x86_64-linux.drvPath && echo ""
+          for pkg in $(nix eval --raw --no-warn-dirty .#packages.x86_64-linux --apply 'x: builtins.concatStringsSep "\n" (builtins.attrNames x)'); do
+            if ! nix eval --raw --no-warn-dirty ".#packages.x86_64-linux.${pkg}.drvPath" >/dev/null; then
+              echo "FAIL: packages.x86_64-linux.${pkg}"
+              FAILED=1
+            fi
+          done
+
+          exit "${FAILED}"
 
       - name: Statix & Deadnix
         run: |
