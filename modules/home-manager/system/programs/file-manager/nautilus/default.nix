@@ -15,8 +15,7 @@ let
   shouldInstall = cfg.installPackage && !cfg.useSystemPackage && !cfg.useSystemPackages;
 
   # Terminal padrão para integração com nautilus-open-any-terminal
-  preferredTerminal =
-    if (config.programs.alacritty.enable or false) then "alacritty" else "auto";
+  preferredTerminal = if (config.programs.alacritty.enable or false) then "alacritty" else "auto";
 
   # Wrapper para garantir suporte a GVfs (Samba/SMB, Rede, Lixeira, MTP, SFTP),
   # Schemas do GSettings, extensões e plugins do Nautilus

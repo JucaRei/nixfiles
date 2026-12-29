@@ -61,16 +61,17 @@
     },
     "flake-schemas": {
       "locked": {
-        "lastModified": 1721999734,
-        "narHash": "sha256-G5CxYeJVm4lcEtaO87LKzOsVnWeTcHGKbKxNamNWgOw=",
-        "rev": "0a5c42297d870156d9c57d8f99e476b738dcd982",
-        "revCount": 75,
-        "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/DeterminateSystems/flake-schemas/0.1.5/0190ef2f-61e0-794b-ba14-e82f225e55e6/source.tar.gz"
+        "lastModified": 1798031776,
+        "narHash": "sha256-qG/uhmAlsQom30l7PsKDo7Vew5k4CAWaBcbbBo8SkCI=",
+        "owner": "DeterminateSystems",
+        "repo": "flake-schemas",
+        "rev": "864e9270e048cc52349bfb616f76a8565081ed1e",
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://flakehub.com/f/DeterminateSystems/flake-schemas/%2A.tar.gz"
+        "owner": "DeterminateSystems",
+        "repo": "flake-schemas",
+        "type": "github"
       }
     },
     "flake-utils": {
@@ -160,14 +161,16 @@
       "locked": {
         "lastModified": 1790428548,
         "narHash": "sha256-OsZ/I7v3ArCrk0XOUvkiU1dFtGtE1qZTHRGjvBXIKUU=",
+        "owner": "gmodena",
+        "repo": "nix-flatpak",
         "rev": "f1f045fc8b35ff59f88982c1752d3f3a42ca6a61",
-        "revCount": 123,
-        "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/gmodena/nix-flatpak/0.8.0/01a1264e-700a-7780-af50-c7a07fe185fa/source.tar.gz?rev=f1f045fc8b35ff59f88982c1752d3f3a42ca6a61&revCount=123"
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://flakehub.com/f/gmodena/nix-flatpak/%2A.tar.gz"
+        "owner": "gmodena",
+        "ref": "latest",
+        "repo": "nix-flatpak",
+        "type": "github"
       }
     },
     "nix-index-database": {
@@ -233,52 +236,63 @@
       }
     },
     "nixos-hardware": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
       "locked": {
-        "lastModified": 1761824787,
-        "narHash": "sha256-cH0vVt83ZBafqJzwOl7IHTXo6KA1c1J+8qvMjfARMqI=",
-        "rev": "e07b1618c3009195ffbd4749e9b5618511260557",
-        "revCount": 2470,
-        "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/NixOS/nixos-hardware/0.1.2470%2Brev-e07b1618c3009195ffbd4749e9b5618511260557/019a3500-fe98-71d0-908c-81c78f5f82cf/source.tar.gz?rev=e07b1618c3009195ffbd4749e9b5618511260557&revCount=2470"
+        "lastModified": 1798530607,
+        "narHash": "sha256-NdaCwYweILoRB5oQ0moIzKQt8jEG8iz5RITKekndzqk=",
+        "owner": "NixOS",
+        "repo": "nixos-hardware",
+        "rev": "d53962be76d4a0852b24401eb6c65904cfb3b7fb",
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://flakehub.com/f/NixOS/nixos-hardware/%2A"
+        "owner": "NixOS",
+        "repo": "nixos-hardware",
+        "type": "github"
       }
     },
     "nixos-needsreboot": {
       "inputs": {
-        "flake-schemas": "flake-schemas",
+        "flake-schemas": [
+          "flake-schemas"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ],
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1749729981,
-        "narHash": "sha256-PAWaPOfivq3Hg7bkRiWdl0HHV7qIRTfXDOXVxgZi3B4=",
-        "rev": "7d61968ee3e4e9233578785e40e482653053b704",
-        "revCount": 71,
-        "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/wimpysworld/nixos-needsreboot/0.2.9/0197640e-475b-7fe3-8724-172ebd5fb0be/source.tar.gz?rev=7d61968ee3e4e9233578785e40e482653053b704&revCount=71"
+        "lastModified": 1756241134,
+        "narHash": "sha256-dZSYXpTQPk0Yu8Hhb85Ti4AsG7Q69GMDDIVNsuCJcaE=",
+        "owner": "wimpysworld",
+        "repo": "nixos-needsreboot",
+        "rev": "a4d36a2fed856757690036979035f97ffc7a8d2d",
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://flakehub.com/f/wimpysworld/nixos-needsreboot/%2A.tar.gz"
+        "owner": "wimpysworld",
+        "repo": "nixos-needsreboot",
+        "type": "github"
       }
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797892221,
-        "narHash": "sha256-prwHy0C0QfNuCFloU3kYw4FWSNToAoMHHJ2wrAoMJSw=",
-        "rev": "d2459b10f99a84d4807eb2be29a0bb2ff2330323",
-        "revCount": 1020510,
-        "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/nixos/nixpkgs/0.2605.1020510%2Brev-d2459b10f99a84d4807eb2be29a0bb2ff2330323/01a29ed3-8d33-7ed3-a9db-9e9764172247/source.tar.gz?rev=d2459b10f99a84d4807eb2be29a0bb2ff2330323&revCount=1020510"
+        "lastModified": 1798352416,
+        "narHash": "sha256-e0jogXX42wvpUDI79vi/0GgBs1K/xAJu6daHdp/55ac=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "505a3d0ea1cff0c36bfe65abd7497257969d9071",
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://flakehub.com/f/nixos/nixpkgs/0.2605.%2A"
+        "owner": "NixOS",
+        "ref": "nixos-26.05",
+        "repo": "nixpkgs",
+        "type": "github"
       }
     },
     "nixpkgs-lib": {
@@ -298,16 +312,18 @@
     },
     "nixpkgs-older": {
       "locked": {
-        "lastModified": 1,
-        "narHash": "sha256-R/glsgjybw9RkBhTdwOaYQ2idpYePWy/v6KJt8t8iJU=",
+        "lastModified": 1688392541,
+        "narHash": "sha256-lHrKvEkCPTUO+7tPfjIcb7Trk6k31rz18vkyqmkeJfY=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
         "rev": "ea4c80b39be4c09702b0cb3b42eab59e2ba4f24b",
-        "revCount": 433406,
-        "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/nixos/nixpkgs/0.2211.433406%2Brev-ea4c80b39be4c09702b0cb3b42eab59e2ba4f24b/0189fafc-845c-7413-9955-bd16e2eb8844/source.tar.gz?rev=ea4c80b39be4c09702b0cb3b42eab59e2ba4f24b&revCount=433406"
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://flakehub.com/f/nixos/nixpkgs/0.2211.%2A"
+        "owner": "NixOS",
+        "ref": "nixos-22.11",
+        "repo": "nixpkgs",
+        "type": "github"
       }
     },
     "nixpkgs-unstable": {
@@ -350,6 +366,7 @@
     "root": {
       "inputs": {
         "disko": "disko",
+        "flake-schemas": "flake-schemas",
         "home-manager": "home-manager",
         "mangowm": "mangowm",
         "nix-flatpak": "nix-flatpak",

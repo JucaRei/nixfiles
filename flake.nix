@@ -3,9 +3,9 @@
 
   inputs = {
     # Nix Packages
-    nixpkgs.url = "https://flakehub.com/f/nixos/nixpkgs/0.2605.*";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs-older.url = "https://flakehub.com/f/nixos/nixpkgs/0.2211.*";
+    nixpkgs-older.url = "github:NixOS/nixpkgs/nixos-22.11";
 
     # Home-Manager
     home-manager.url = "github:nix-community/home-manager/release-26.05";
@@ -15,12 +15,15 @@
     nix-index-database.url = "github:Mic92/nix-index-database";
     nix-index-database.inputs.nixpkgs.follows = "nixpkgs";
 
-    nixos-hardware.url = "https://flakehub.com/f/NixOS/nixos-hardware/*";
-    nix-flatpak.url = "https://flakehub.com/f/gmodena/nix-flatpak/*.tar.gz";
+    nixos-hardware.url = "github:NixOS/nixos-hardware";
+    nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
+    nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     nur.url = "github:nix-community/nur";
     nur.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    nixos-needsreboot.url = "https://flakehub.com/f/wimpysworld/nixos-needsreboot/*.tar.gz";
+    flake-schemas.url = "github:DeterminateSystems/flake-schemas";
+    nixos-needsreboot.url = "github:wimpysworld/nixos-needsreboot";
     nixos-needsreboot.inputs.nixpkgs.follows = "nixpkgs";
+    nixos-needsreboot.inputs.flake-schemas.follows = "flake-schemas";
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
     nixgl.url = "github:nix-community/nixgl";
