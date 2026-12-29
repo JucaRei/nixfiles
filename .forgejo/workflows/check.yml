@@ -1,0 +1,75 @@
+name: "Nix Check & Lint"
+
+on:
+  push:
+    branches:
+      - main
+      - tests2
+  pull_request:
+    branches:
+      - main
+      - tests2
+  workflow_dispatch:
+
+concurrency:
+  group: nix-ci
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Flake Check (${{ github.ref_name }})
+    runs-on: nix
+    container:
+      image: docker.io/nixos/nix:latest
+      volumes:
+        - forgejo-nix-store:/nix
+    env:
+      GC_INITIAL_HEAP_SIZE: "64m"
+      GC_FREE_SPACE_DIVISOR: "4"
+      NIX_CONFIG: |
+        experimental-features = nix-command flakes
+        max-jobs = 1
+        cores = 1
+        eval-cache = true
+        substituters = https://cache.nixos.org/
+        trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+    steps:
+      - name: Checkout repository
+        env:
+          CI_TOKEN: ${{ secrets.CI_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          git init .
+          git remote add origin "https://juca:${CI_TOKEN}@git.jucalab.duckdns.org/${GITHUB_REPOSITORY}.git"
+          git fetch --depth 1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+
+      - name: Flake check (low RAM)
+        run: |
+          set -euo pipefail
+          nix --version
+          nix flake check --keep-going --no-warn-dirty
+
+      - name: Statix & Deadnix (when available in flake)
+        run: |
+          set -euo pipefail
+          if [ -f .github/workflows/check.yml ] && grep -q 'statix' .github/workflows/check.yml; then
+            nix shell --inputs-from . nixpkgs#statix nixpkgs#deadnix -c bash -c '
+              set -euo pipefail
+              statix check .
+              deadnix .
+            '
+          else
+            echo "Skipping statix/deadnix on this branch."
+          fi
+
+      - name: Garbage collect old unused store paths if store grows
+        if: always()
+        run: |
+          SIZE_MB=$(du -sm /nix/store 2>/dev/null | cut -f1 || echo 0)
+          echo "/nix/store size: ${SIZE_MB} MB"
+          if [ "${SIZE_MB}" -gt 15360 ]; then
+            echo "Running nix-collect-garbage (store > 15 GB)..."
+            nix-collect-garbage --delete-older-than 14d
+          fi
