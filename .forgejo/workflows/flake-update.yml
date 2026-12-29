@@ -61,13 +61,22 @@ jobs:
             git diff --stat flake.lock
           fi
 
-      - name: Run flake check after update
+      - name: Run flake check after update (low RAM, per-target)
         id: check
         if: steps.update.outputs.changed == 'true'
         continue-on-error: true
         run: |
           set -euo pipefail
-          if nix flake check --keep-going --no-warn-dirty; then
+          FAILED=0
+          for host in $(nix eval --raw --no-warn-dirty .#nixosConfigurations --apply 'x: builtins.concatStringsSep "\n" (builtins.attrNames x)'); do
+            echo "-> nixosConfigurations.${host}"
+            nix eval --raw --no-warn-dirty ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath" >/dev/null || FAILED=1
+          done
+          for chk in $(nix eval --raw --no-warn-dirty .#checks.x86_64-linux --apply 'x: builtins.concatStringsSep "\n" (builtins.attrNames x)'); do
+            echo "-> checks.x86_64-linux.${chk}"
+            nix build --no-link --no-warn-dirty ".#checks.x86_64-linux.${chk}" || FAILED=1
+          done
+          if [ "${FAILED}" -eq 0 ]; then
             echo "status=pass" >> "$GITHUB_OUTPUT"
           else
             echo "status=fail" >> "$GITHUB_OUTPUT"
