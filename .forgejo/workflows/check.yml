@@ -41,8 +41,8 @@ jobs:
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
           git init .
-          git remote add origin "https://juca:${CI_TOKEN}@git.jucalab.duckdns.org/${GITHUB_REPOSITORY}.git"
-          git fetch --depth 1 origin "${GITHUB_SHA}"
+          git remote add origin "http://juca:${CI_TOKEN}@10.10.10.66:3000/${GITHUB_REPOSITORY}.git"
+          git -c http.version=HTTP/1.1 fetch --depth 1 origin "${GITHUB_SHA}"
           git checkout --detach FETCH_HEAD
 
       - name: Flake check (low RAM)

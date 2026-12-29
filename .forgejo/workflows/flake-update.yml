@@ -44,8 +44,8 @@ jobs:
           git config --global user.name "forgejo-ci"
           git config --global user.email "ci@noreply.home.lan"
           git init .
-          git remote add origin "https://juca:${CI_TOKEN}@git.jucalab.duckdns.org/${GITHUB_REPOSITORY}.git"
-          git fetch --depth 1 origin "${BASE_BRANCH}"
+          git remote add origin "http://juca:${CI_TOKEN}@10.10.10.66:3000/${GITHUB_REPOSITORY}.git"
+          git -c http.version=HTTP/1.1 fetch --depth 1 origin "${BASE_BRANCH}"
           git checkout -B "chore/flake-update-${BASE_BRANCH}" "origin/${BASE_BRANCH}"
 
       - name: Run nix flake update
@@ -85,9 +85,9 @@ jobs:
           HEAD_BRANCH="chore/flake-update-${BASE_BRANCH}"
           git add flake.lock
           git commit -m "chore(flake): weekly update flake.lock (${BASE_BRANCH})"
-          git push --force origin "${HEAD_BRANCH}"
+          git -c http.version=HTTP/1.1 push --force origin "${HEAD_BRANCH}"
 
-          API="https://git.jucalab.duckdns.org/api/v1/repos/${GITHUB_REPOSITORY}/pulls"
+          API="http://10.10.10.66:3000/api/v1/repos/${GITHUB_REPOSITORY}/pulls"
           BODY_TEXT="Atualização semanal automática de \`flake.lock\` para \`${BASE_BRANCH}\`. Status do \`nix flake check\`: **${CHECK_STATUS}**."
           EXISTING=$(curl -fsS -H "Authorization: token ${CI_TOKEN}" \
             "${API}?state=open&limit=50" \
